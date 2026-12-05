@@ -1,0 +1,65 @@
+# Build the Windows installer and publish it on GitHub Releases, when a
+# version tag (for example v2.4.1) is pushed. The church computer updates
+# itself from these releases (docs/SPEC.md section 12). The "ship" skill
+# makes the version, the notes in CHANGELOG.md, the commit and the tag.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - name: Check that the tag is the version in package.json
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag is $GITHUB_REF_NAME but package.json has $version." >&2
+            exit 1
+          fi
+
+      - name: Take the notes of this version from CHANGELOG.md
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # The lines under "## <version> – <date>", up to the next "## ".
+          awk -v head="## $version " 'index($0, head) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md \
+            | sed '/./,$!d' > build/release-notes.md
+          if [ ! -s build/release-notes.md ]; then
+            echo "CHANGELOG.md has no section for $version." >&2
+            exit 1
+          fi
+          cat build/release-notes.md
+
+      # Make the release first: the installer and the portable file are built
+      # at the same time, and each would make its own release otherwise.
+      - name: Create the GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "${GITHUB_REF_NAME#v}" --notes-file build/release-notes.md
+          fi
+
+      - name: Build and upload the installer, the portable file and latest.yml
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

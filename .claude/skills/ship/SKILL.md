@@ -109,6 +109,17 @@ tag must be on GitHub before the upload, so the release points at this commit.
 
 ## 8. Build and publish
 
+**On GitHub (the usual way).** Pushing the tag in step 7 starts the workflow
+`.github/workflows/release.yml`. It builds on a Windows machine at GitHub,
+takes this version's notes from `CHANGELOG.md`, makes the release and uploads
+the files. Nothing has to be built here, so this also works from a cloud
+session or from a computer that is not Windows. Follow the run with
+`gh api repos/iglesia-adventista-miramonte/iad7-media-console/actions/runs?event=push`
+(it takes about 10 minutes), then do the checks at the end of this step. If
+the run fails, read its log, fix the cause, and run it again (re-run the
+workflow, or delete and push the tag again if the fix needs a new commit).
+
+**On this computer (only when GitHub cannot build).** The rest of this step.
 Check first that no copy of the app is running from `dist/` (a running copy
 locks the files).
 

@@ -609,7 +609,13 @@ app updates itself from there. No server of our own is needed.
   so an update keeps them.
 - Hovering the app name in the top bar shows the version.
 
-**Publishing a new version** (on the developer computer)
+**Publishing a new version**
+- Usually on GitHub: pushing a version tag (for example `v2.4.1`) starts the
+  workflow `.github/workflows/release.yml`. On a Windows machine at GitHub it
+  checks the code, takes the notes of that version from `CHANGELOG.md`, makes
+  the release and runs `npm run release`, with GitHub's own token. So a
+  release can be made from any computer (or a cloud session).
+- On the developer computer (Windows), the same can be done by hand:
 - `npm run release` builds the installer and uploads it to a new GitHub
   release, with `latest.yml` (the app reads it to find the new version) and the
   `.blockmap` (so the app downloads only the parts that changed).
