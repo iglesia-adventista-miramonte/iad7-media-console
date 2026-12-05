@@ -1,7 +1,8 @@
-import type { CacheState, ItemType, PageVideo } from '../shared/types'
+import type { CacheState, ItemType, PageVideo, PlayFix } from '../shared/types'
 import { cacheFile, mediaUrl } from './cache'
 import { readTextFile } from './fileText'
 import { renderPdfPages } from './pdfPages'
+import { ensurePlayable } from './playCheck'
 import { convertToPdf } from './pptx'
 import { slideVideos } from './slideVideos'
 
@@ -19,6 +20,7 @@ export interface Prepared {
   pageTexts?: string[]
   pageVideos?: PageVideo[]
   stanzas?: string[]
+  playFix?: PlayFix
 }
 
 export type PrepareState = Exclude<CacheState, 'ready' | 'error'>
@@ -63,6 +65,12 @@ export async function prepareFile(
       // Also when there are none now, so videos from an older version of the file do not stay.
       pageVideos: pageVideos.length ? pageVideos : undefined
     }
+  }
+  if (type === 'video') {
+    // Try it in the same player as the screens; make a playable copy only if it does not play.
+    const playable = await ensurePlayable(cached, onState)
+    // playFix also when there is none now, so an old note does not stay.
+    return { localCopyPath: cached, url: mediaUrl(playable.file), playFix: playable.fix }
   }
   return { localCopyPath: cached, url: mediaUrl(cached) }
 }

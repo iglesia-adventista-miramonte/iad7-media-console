@@ -3157,3 +3157,16 @@
 .remote-row + .remote-row {
   margin-top: 10px;
 }
+
+/* Preview: the video did not play on this computer, a playable copy plays instead. */
+.play-fix {
+  margin: 8px 0 0;
+  line-height: 1.4;
+}
+/* Live row: the screen could not play the video. */
+.live-error {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

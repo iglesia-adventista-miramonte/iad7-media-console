@@ -1581,6 +1581,11 @@ export function reportPlayback(info: PlaybackInfo & { ended: boolean }): void {
   const groupIds = groupsWithTake(info.take)
   if (groupIds.length === 0) return
   const content = live.get(groupIds[0])!.content!
+  // The screen could not play the file: keep the reason for the live row.
+  if (info.error) {
+    playback.set(info.take, { take: info.take, currentTime: 0, duration: 0, playing: false, error: info.error })
+    return notify(false)
+  }
   // A video on a slide: its length is not the length of the slides item, and
   // its end only stops it (the slide stays, with the last picture of the video).
   if (content.type === 'slides') {

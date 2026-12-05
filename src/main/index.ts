@@ -60,6 +60,7 @@ import { outputRenders } from './render'
 import * as remote from './remote'
 import * as svc from './service'
 import * as clicker from './clicker'
+import { closePlayCheckWindow } from './playCheck'
 import { closeClock, defaultClockSettings, raiseClock, syncClock } from './clockWindow'
 import * as presets from './presets'
 import { createService, loadService, withUniqueName } from './serviceStore'
@@ -871,6 +872,7 @@ if (!app.requestSingleInstanceLock()) {
     closePdfWindow()
     audio.closeAudioWindow()
     closeClock()
+    closePlayCheckWindow()
     shared.stopShared()
     clicker.stopClicker()
     remote.stopRemote()

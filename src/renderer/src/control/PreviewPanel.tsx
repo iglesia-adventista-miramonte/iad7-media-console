@@ -152,6 +152,9 @@ function ItemPreview({ state, item }: { state: ServiceState; item: ServiceItem }
         </div>
       </PreviewStage>
 
+      {/* The video did not play on this computer: say why, and that a playable copy plays instead. */}
+      {item.playFix && <p className="warn small play-fix">{strings.playFixNote(item.playFix)}</p>}
+
       {item.type === 'video' && ready && (
         <VideoOptions
           item={item}
@@ -228,6 +231,7 @@ function metaLine(item: ServiceItem): string {
   const parts: string[] = []
   if (item.width && item.height) parts.push(`${item.width}×${item.height}`)
   if (item.type === 'video') parts.push(formatTime(item.duration))
+  if (item.playFix) parts.push(strings.playFixBadge)
   if (item.type === 'slides' && item.pageUrls) parts.push(strings.slideCount(item.pageUrls.length))
   if (item.pageVideos?.length) parts.push(strings.slideVideoCount(item.pageVideos.length))
   // A hymn plays from the hymnal folder: it has no local copy.

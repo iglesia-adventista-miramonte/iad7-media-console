@@ -475,6 +475,11 @@ function LiveContentRow({ state, content, groups }: { state: ServiceState; conte
           <span className="live-spacer" />
         </>
       )}
+      {playback?.error && (
+        <span className="warn small live-error" title={playback.error}>
+          {strings.liveVideoError(playback.error)}
+        </span>
+      )}
       <StopButton title={strings.stopContentHint} onClick={() => groups.forEach((g) => void api.clear(g.config.id))} />
     </div>
   )

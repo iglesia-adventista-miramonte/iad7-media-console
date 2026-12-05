@@ -123,6 +123,13 @@ const api: MediaConsoleApi = {
   addSharedToOrder: (paths) => invoke('shared:add', paths),
   markSharedSeen: (paths) => invoke('shared:seen', paths),
 
+  // Video play check
+  onCheckRun: (cb) => {
+    const handler = (_e: IpcRendererEvent, id: number, url: string): void => cb(id, url)
+    ipcRenderer.on('check:run', handler)
+    return () => ipcRenderer.removeListener('check:run', handler)
+  },
+  checkResult: (id, result) => ipcRenderer.send('check:result', id, result),
   // Corner clock
   getClock: () => invoke('clock:get'),
   updateClock: (change) => invoke('clock:update', change),

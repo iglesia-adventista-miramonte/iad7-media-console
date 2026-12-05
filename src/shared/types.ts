@@ -753,7 +753,7 @@ export type BibleSearchResult =
  * YouTube items first go through "downloading" (and "converting": joining
  * picture and sound, or making the MP3).
  */
-export type CacheState = 'downloading' | 'copying' | 'converting' | 'rendering' | 'ready' | 'error'
+export type CacheState = 'downloading' | 'copying' | 'checking' | 'converting' | 'rendering' | 'ready' | 'error'
 
 export interface ServiceItem {
   id: string
@@ -774,6 +774,11 @@ export interface ServiceItem {
   /** 0..1 while copying. */
   cacheProgress?: number
   cacheError?: string
+  /**
+   * A video that did not play on this computer, so the app made a playable
+   * copy (SPEC 6, "Videos that do not play"). Says what did not play.
+   */
+  playFix?: PlayFix
   status: ItemStatus
   /** Video length in seconds, when known. */
   duration?: number
@@ -956,6 +961,30 @@ export interface PlaybackInfo {
   currentTime: number
   duration: number
   playing: boolean
+  /** The screen could not play the video: the reason from the player. */
+  error?: string
+}
+
+/** What the hidden test window found when it played a video for a moment. */
+export interface PlayCheckResult {
+  /** The player's error ("CODE: message"), if it gave one. */
+  error?: string
+  /** Width of the picture (0 = no picture). */
+  width?: number
+  /** Pictures decoded. */
+  frames?: number
+  /** Bytes of sound decoded; -1 when the player does not tell. */
+  audioBytes?: number
+}
+
+/** What did not play in a video file, before the app made a playable copy. */
+export interface PlayFix {
+  /** The picture did not play: its format, as ffmpeg names it (for example "hevc Main 10"). */
+  picture?: string
+  /** The sound did not play: its format (for example "ac3"). */
+  sound?: string
+  /** The message of the player (Chromium), when it gave one. */
+  message?: string
 }
 
 /** Overlays over all screens, from the top bar buttons. */
@@ -1270,6 +1299,10 @@ export interface MediaConsoleApi {
   onRemoteChanged(callback: (status: RemoteStatus) => void): () => void
   /** Turn the remote on or off, or change the PIN or the port. */
   updateRemote(change: Partial<RemoteSettings>): Promise<RemoteStatus>
+
+  // The hidden window that tries if a video plays (SPEC 6, "Videos that do not play")
+  onCheckRun(callback: (id: number, url: string) => void): () => void
+  checkResult(id: number, result: PlayCheckResult): void
 
   // Corner clock (SPEC 7.1)
   getClock(): Promise<ClockSettings>

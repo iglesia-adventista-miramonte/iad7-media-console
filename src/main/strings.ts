@@ -49,7 +49,11 @@ const en = {
   ytFileMissing: 'The download ended, but the file was not found.',
   ytNoStream: 'YouTube did not give a video that the app can play from the internet. Download it instead.',
   notZip: 'Not a zip file',
-  zipTooLarge: 'A file inside the presentation is 4 GB or larger, which is not supported'
+  zipTooLarge: 'A file inside the presentation is 4 GB or larger, which is not supported',
+  pictureDoesNotPlay: (format: string) => `The picture (${format}) does not play on this computer.`,
+  soundDoesNotPlay: (format: string) => `The sound (${format}) does not play on this computer.`,
+  mediaNotReadable: (message: string) => `The file cannot be played: it may be damaged or not a video (${message}).`,
+  copyFailed: (message: string) => `A playable copy could not be made: ${message}`
 }
 
 const es: typeof en = {
@@ -98,7 +102,11 @@ const es: typeof en = {
   ytFileMissing: 'La descarga terminó, pero no se encontró el archivo.',
   ytNoStream: 'YouTube no dio un video que la aplicación pueda reproducir desde internet. Descárgalo en su lugar.',
   notZip: 'No es un archivo zip',
-  zipTooLarge: 'Un archivo dentro de la presentación mide 4 GB o más, y eso no se puede usar'
+  zipTooLarge: 'Un archivo dentro de la presentación mide 4 GB o más, y eso no se puede usar',
+  pictureDoesNotPlay: (format: string) => `La imagen (${format}) no se reproduce en esta computadora.`,
+  soundDoesNotPlay: (format: string) => `El sonido (${format}) no se reproduce en esta computadora.`,
+  mediaNotReadable: (message: string) => `El archivo no se puede reproducir: puede estar dañado o no ser un video (${message}).`,
+  copyFailed: (message: string) => `No se pudo hacer una copia reproducible: ${message}`
 }
 
 /** The text of the chosen language. setMainLanguage() changes this object in place. */

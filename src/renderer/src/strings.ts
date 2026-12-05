@@ -1,4 +1,4 @@
-import type { Language, ClickerAction, EndAction, IdleKind, ImageFit, ItemType, ServiceItem, TextBackground, TextStyleKind, UndoKind } from '../../shared/types'
+import type { Language, ClickerAction, EndAction, IdleKind, ImageFit, ItemType, PlayFix, ServiceItem, TextBackground, TextStyleKind, UndoKind } from '../../shared/types'
 
 // All UI text lives here, in English and in Spanish. The operator picks the
 // language on the Setup page. The app name stays "Media Console" in both.
@@ -266,7 +266,7 @@ const en = {
   inOrder: 'in playlist ✓',
   ready: 'ready',
   waiting: 'waiting',
-  prepareStates: { copying: 'copying', converting: 'converting', rendering: 'making pages' } as Record<string, string>,
+  prepareStates: { copying: 'copying', checking: 'checking', converting: 'converting', rendering: 'making pages' } as Record<string, string>,
   ago: (ms: number) => {
     const min = Math.round(ms / 60000)
     if (min < 1) return 'now'
@@ -290,6 +290,8 @@ const en = {
     if (item.cache === 'downloading') return `downloading ${pct}%`
     if (item.cache === 'converting' && item.youtube) return item.youtube.mode === 'audio' ? 'making MP3…' : 'joining picture and sound…'
     if (item.cache === 'copying') return `copying ${pct}%`
+    if (item.cache === 'checking') return 'checking that it plays…'
+    if (item.cache === 'converting' && item.type === 'video') return `making a playable copy ${pct}%`
     if (item.cache === 'converting') return 'converting to PDF…'
     if (item.cache === 'rendering') return `making pages ${pct}%`
     if (item.cache === 'error') return 'error'
@@ -311,6 +313,17 @@ const en = {
   previewLabel: 'Preview',
   previewMuted: 'preview is muted',
   localCopyOk: 'local copy ✓',
+  playFixNote: (fix: PlayFix) =>
+    [
+      fix.picture && `The picture (${fix.picture}) did not play on this computer.`,
+      fix.sound && `The sound (${fix.sound}) did not play on this computer.`,
+      'The app made a playable copy (H.264 and AAC) and plays that. The original file did not change.',
+      fix.message && `Player message: ${fix.message}`
+    ]
+      .filter(Boolean)
+      .join(' '),
+  playFixBadge: 'playable copy',
+  liveVideoError: (message: string) => `Does not play: ${message}`,
   notes: 'Item notes',
   notesPlaceholder: 'Notes for the team (shown on the Stage screen later)',
   autoDone: 'Auto-mark done at end',
@@ -1062,7 +1075,7 @@ const es: typeof en = {
   inOrder: 'en la lista ✓',
   ready: 'listo',
   waiting: 'esperando',
-  prepareStates: { copying: 'copiando', converting: 'convirtiendo', rendering: 'creando páginas' } as Record<string, string>,
+  prepareStates: { copying: 'copiando', checking: 'revisando', converting: 'convirtiendo', rendering: 'creando páginas' } as Record<string, string>,
   ago: (ms: number) => {
     const min = Math.round(ms / 60000)
     if (min < 1) return 'ahora'
@@ -1086,6 +1099,8 @@ const es: typeof en = {
     if (item.cache === 'downloading') return `descargando ${pct}%`
     if (item.cache === 'converting' && item.youtube) return item.youtube.mode === 'audio' ? 'creando MP3…' : 'uniendo imagen y sonido…'
     if (item.cache === 'copying') return `copiando ${pct}%`
+    if (item.cache === 'checking') return 'revisando que se reproduzca…'
+    if (item.cache === 'converting' && item.type === 'video') return `creando una copia reproducible ${pct}%`
     if (item.cache === 'converting') return 'convirtiendo a PDF…'
     if (item.cache === 'rendering') return `creando páginas ${pct}%`
     if (item.cache === 'error') return 'error'
@@ -1107,6 +1122,17 @@ const es: typeof en = {
   previewLabel: 'Vista previa',
   previewMuted: 'la vista previa está sin sonido',
   localCopyOk: 'copia local ✓',
+  playFixNote: (fix: PlayFix) =>
+    [
+      fix.picture && `La imagen (${fix.picture}) no se reproducía en esta computadora.`,
+      fix.sound && `El sonido (${fix.sound}) no se reproducía en esta computadora.`,
+      'La aplicación creó una copia reproducible (H.264 y AAC) y reproduce esa copia. El archivo original no cambió.',
+      fix.message && `Mensaje del reproductor: ${fix.message}`
+    ]
+      .filter(Boolean)
+      .join(' '),
+  playFixBadge: 'copia reproducible',
+  liveVideoError: (message: string) => `No se reproduce: ${message}`,
   notes: 'Notas del elemento',
   notesPlaceholder: 'Notas para el equipo (se mostrarán luego en la pantalla de Plataforma)',
   autoDone: 'Marcar como hecho al terminar',

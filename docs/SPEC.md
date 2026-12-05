@@ -419,6 +419,24 @@ See `docs/design/Preview-*.dc.html`.
 - **Image:** Fit / Fill (crop) / Blur sides; background; auto next after N s;
   rotate by EXIF.
 - **Slides (PDF from .pptx):** page view, page thumbnails, prev/next.
+- **Videos that do not play.** An .mp4 can have a picture or sound format
+  that the screens (Chromium) cannot play on this computer, for example HEVC
+  (H.265) without the Windows decoder, or Dolby (AC-3) sound. So each video
+  file, after the copy to the media cache, is tried once in a hidden window
+  with the same player as the screens (`src/main/playCheck.ts`): it plays for
+  1.5 s at volume 0, and the app checks that pictures came out and that the
+  sound was decoded. The row shows "checking that it plays…".
+  - Only when the picture or the sound does not play, ffmpeg (which comes with
+    the app) makes a playable copy in the media cache: H.264 picture and AAC
+    sound. When only the sound does not play, the picture is copied as it is
+    (fast). The row shows the progress. The original file does not change.
+  - The preview then says what did not play and its format, and the player's
+    message; the info line shows "playable copy".
+  - The result is saved next to the cached file, so a video is tried only once.
+  - A file that does not play and cannot be copied (for example a damaged
+    file) shows an error with the reason in the row and the preview.
+  - When a video does not play on a live screen anyway, the live row shows
+    the player's error ("Does not play: …").
 - **Videos in PowerPoint.** The PDF of a .pptx has only a still picture of
   each video, so the app also reads the slides of the .pptx
   (`src/main/slideVideos.ts`) and finds the first video of each slide:

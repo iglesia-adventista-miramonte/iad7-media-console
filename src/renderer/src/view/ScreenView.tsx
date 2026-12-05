@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { ContentLayer, OutputRender, Overlays, TextLayer } from '../../../shared/types'
 import { formatCountdown, useNow } from './clock'
+import { mediaErrorText } from './mediaError'
 import { applyDevice, copySound, meterElement, wantsCopy } from './levelMeter'
 import { TextView } from './TextView'
 import { strings } from '../strings'
@@ -16,6 +17,8 @@ export interface PlaybackReport {
   duration: number
   playing: boolean
   ended: boolean
+  /** The player could not play the file: its error. */
+  error?: string
 }
 
 export interface ScreenViewProps {
@@ -428,6 +431,10 @@ function VideoContent(props: {
     })
   }
 
+  // The file does not play: tell the control window why (the live row shows it).
+  const reportError = (error: MediaError | null) =>
+    onPlayback?.({ take: content.take, currentTime: 0, duration: 0, playing: false, ended: false, error: mediaErrorText(error) })
+
   const finish = () => {
     if (endedSent.current) return
     endedSent.current = true
@@ -494,8 +501,11 @@ function VideoContent(props: {
           if (soundRef.current) soundRef.current.currentTime = e.currentTarget.currentTime
         }}
         onEnded={() => !loop && finish()}
+        onError={(e) => reportError(e.currentTarget.error)}
       />
-      {separate && <audio ref={soundRef} src={content.audioUrl} crossOrigin="anonymous" preload="auto" />}
+      {separate && (
+        <audio ref={soundRef} src={content.audioUrl} crossOrigin="anonymous" preload="auto" onError={(e) => reportError(e.currentTarget.error)} />
+      )}
     </>
   )
 }
