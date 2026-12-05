@@ -281,6 +281,9 @@ const en = {
   fromFolder: (name: string) => `from folder ${name}`,
   verseCount: (n: number) => (n === 1 ? '1 verse' : `${n} verses`),
   slideCount: (n: number) => (n === 1 ? '1 slide' : `${n} slides`),
+  slideVideoCount: (n: number) => (n === 1 ? '1 video' : `${n} videos`),
+  slideVideoBadge: 'Video',
+  slideVideoHint: 'This slide has a video. It plays on the screens when the slide shows, at its place on the slide.',
   cacheStates: (item: ServiceItem): string => {
     const pct = Math.round((item.cacheProgress ?? 0) * 100)
     if (item.cache === 'downloading' && item.youtube?.mode === 'stream') return 'checking the link…'
@@ -1074,6 +1077,9 @@ const es: typeof en = {
   fromFolder: (name: string) => `de la carpeta ${name}`,
   verseCount: (n: number) => (n === 1 ? '1 versículo' : `${n} versículos`),
   slideCount: (n: number) => (n === 1 ? '1 diapositiva' : `${n} diapositivas`),
+  slideVideoCount: (n: number) => (n === 1 ? '1 video' : `${n} videos`),
+  slideVideoBadge: 'Video',
+  slideVideoHint: 'Esta diapositiva tiene un video. Se reproduce en las pantallas cuando se muestra la diapositiva, en su lugar en la diapositiva.',
   cacheStates: (item: ServiceItem): string => {
     const pct = Math.round((item.cacheProgress ?? 0) * 100)
     if (item.cache === 'downloading' && item.youtube?.mode === 'stream') return 'revisando el enlace…'

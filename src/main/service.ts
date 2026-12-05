@@ -9,6 +9,8 @@ import type {
   AddFilesResult,
   BibleRef,
   BibleScreen,
+  ContentLayer,
+  PageVideo,
   GroupConfig,
   GroupLive,
   HymnAudio,
@@ -96,13 +98,32 @@ export function connectAudioHooks(hooks: typeof audioHooks): void {
   audioHooks = hooks
 }
 
-/** A video plays now in some group (for auto duck). */
+/** A video plays now in some group (for auto duck). Also a video on a PowerPoint slide. */
 export function videoPlaying(): boolean {
   for (const g of live.values()) {
     const c = g.content
-    if (c?.type === 'video' && c.playing && !c.ended && (c.settings.volume ?? 1) > 0) return true
+    const isVideo = c?.type === 'video' || (c?.type === 'slides' && !!pageVideoOf(c))
+    if (c && isVideo && c.playing && !c.ended && (c.settings.volume ?? 1) > 0) return true
   }
   return false
+}
+
+/** The video on the page of the slides that shows now, if there is one (PowerPoint). */
+export function pageVideoOf(c: ContentLayer): PageVideo | undefined {
+  return c.type === 'slides' ? c.pageVideos?.find((v) => v.page === (c.page ?? 0)) : undefined
+}
+
+/**
+ * The page of slides changed: its video (if any) starts from the beginning.
+ * Old seek and end marks must not reach the new video, and the time of the
+ * video of the old page is gone.
+ */
+function pageChanged(c: ContentLayer): void {
+  c.playing = true
+  c.ended = undefined
+  c.seekTo = undefined
+  c.seekId = undefined
+  playback.delete(c.take)
 }
 
 export function connectService(options: {
@@ -757,7 +778,9 @@ function goLiveIn(groupIds: string[], itemId: string, page = 0): void {
         settings: item.settings,
         take: t,
         playing: true,
-        ...(item.type === 'slides' ? { page: clampPage(item, page), pageUrls: item.pageUrls } : {})
+        ...(item.type === 'slides'
+          ? { page: clampPage(item, page), pageUrls: item.pageUrls, ...(item.pageVideos ? { pageVideos: item.pageVideos } : {}) }
+          : {})
       }
     })
   }
@@ -797,7 +820,11 @@ function stepTake(t: number, delta: number, atEnd: 'next' | 'idle' = 'next'): vo
     page = 0
   }
   page = Math.max(0, page)
-  for (const id of groupIds) live.get(id)!.content!.page = page
+  for (const id of groupIds) {
+    const c = live.get(id)!.content!
+    if (c.page !== page) pageChanged(c)
+    c.page = page
+  }
   if (item.hymn) hymnPageByHand(item, page)
   changed({ save: false })
 }
@@ -828,7 +855,12 @@ export function showPage(itemId: string, page: number): void {
   if (!item) return
   const ids = targetGroupIds().filter((id) => groupLive(id).content?.itemId === itemId)
   if (ids.length === 0) return goLive(itemId, undefined, page)
-  for (const id of ids) live.get(id)!.content!.page = clampPage(item, page)
+  for (const id of ids) {
+    const c = live.get(id)!.content!
+    const to = clampPage(item, page)
+    if (c.page !== to) pageChanged(c)
+    c.page = to
+  }
   // A hymn with music: the music jumps to the start of this slide.
   if (item.hymn && audioLayer?.hymn && audioLayer.itemId === item.id) seekHymnTo(item, clampPage(item, page))
   changed({ save: false })
@@ -1549,6 +1581,18 @@ export function reportPlayback(info: PlaybackInfo & { ended: boolean }): void {
   const groupIds = groupsWithTake(info.take)
   if (groupIds.length === 0) return
   const content = live.get(groupIds[0])!.content!
+  // A video on a slide: its length is not the length of the slides item, and
+  // its end only stops it (the slide stays, with the last picture of the video).
+  if (content.type === 'slides') {
+    if (!pageVideoOf(content)) return
+    if (info.ended) {
+      for (const id of groupIds) live.get(id)!.content!.playing = false
+      playback.delete(info.take)
+      return changed({ save: false })
+    }
+    playback.set(info.take, { take: info.take, currentTime: info.currentTime, duration: info.duration, playing: info.playing })
+    return notify(false)
+  }
   if (info.duration) setDuration(content.itemId, info.duration)
   if (content.ended) return
   if (info.ended) return videoEnded(info.take, content.settings)

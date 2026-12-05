@@ -341,3 +341,15 @@
   overflow: hidden;
   width: min(100cqw, calc(100cqh * var(--ratio)));
 }
+
+/* PowerPoint: a video over the slide picture. The box has the size of the
+   slide picture (centered, like media-contain); the video has its place in it. */
+.slide-video-box {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.slide-video {
+  position: absolute;
+  overflow: hidden;
+}

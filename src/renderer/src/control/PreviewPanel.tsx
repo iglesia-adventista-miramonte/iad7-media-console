@@ -101,7 +101,8 @@ function ItemPreview({ state, item }: { state: ServiceState; item: ServiceItem }
         seekTo: seek?.to,
         seekId: seek?.id,
         page,
-        pageUrls: item.pageUrls
+        pageUrls: item.pageUrls,
+        pageVideos: item.pageVideos
       }
     : null
 
@@ -228,6 +229,7 @@ function metaLine(item: ServiceItem): string {
   if (item.width && item.height) parts.push(`${item.width}×${item.height}`)
   if (item.type === 'video') parts.push(formatTime(item.duration))
   if (item.type === 'slides' && item.pageUrls) parts.push(strings.slideCount(item.pageUrls.length))
+  if (item.pageVideos?.length) parts.push(strings.slideVideoCount(item.pageVideos.length))
   // A hymn plays from the hymnal folder: it has no local copy.
   if (item.hymn) parts.push(strings.hymnMusicNote(strings.hymnAudio[item.hymn.audio]))
   // A YouTube video that plays from the internet has no local copy.
@@ -621,6 +623,11 @@ function SlidesOptions(props: {
           >
             <img src={url} alt="" loading="lazy" />
             <span className="thumb-num mono">{i + 1}</span>
+            {item.pageVideos?.some((v) => v.page === i) && (
+              <span className="thumb-has-video" title={strings.slideVideoHint}>
+                ▶ {strings.slideVideoBadge}
+              </span>
+            )}
             {hymnTimes && <SlideTime times={hymnTimes} index={i} />}
           </button>
         ))}

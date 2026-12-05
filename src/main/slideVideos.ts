@@ -1,0 +1,213 @@
+import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { basename, dirname, extname, join, posix, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { PageVideo } from '../shared/types'
+import { cacheDir, cacheFile, mediaUrl } from './cache'
+import { ffmpegPath, streamAddresses } from './youtube'
+import { extractZipEntry, readZipTexts } from './zip'
+
+/**
+ * Videos in PowerPoint files (SPEC 6, "Videos in PowerPoint"). The PDF of a
+ * .pptx has only a still picture of each video. This module reads the slides
+ * of the .pptx and finds:
+ * - video files inside the .pptx: copied out to the media cache;
+ * - video files linked from the .pptx: copied to the media cache;
+ * - YouTube videos ("Online video"): played from YouTube like a YouTube
+ *   "stream" item (SPEC 13).
+ * Each video keeps its page and its place on the slide, so the screens can
+ * play it over the slide picture, where PowerPoint shows it.
+ * A video that cannot be found or read is left out: the slide still shows
+ * its still picture.
+ */
+
+/** Picture height for YouTube videos on slides. */
+const youtubeHeight = 1080
+
+/** Video files that the screens (Chromium) can play. Other files are converted to MP4 with ffmpeg. */
+const playable = new Set(['.mp4', '.m4v', '.mov', '.webm', '.ogv'])
+
+interface Relationship {
+  target: string
+  external: boolean
+}
+
+/** The attributes of one XML tag, by name. */
+function attributes(tag: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const m of tag.matchAll(/([\w:]+)="([^"]*)"/g)) out.set(m[1], decodeXml(m[2]))
+  return out
+}
+
+function decodeXml(text: string): string {
+  return text
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+}
+
+/** The relationships of one part (a .rels file), by id. */
+function relationships(xml: string | undefined): Map<string, Relationship> {
+  const out = new Map<string, Relationship>()
+  for (const m of (xml ?? '').matchAll(/<Relationship\b[^>]*>/g)) {
+    const a = attributes(m[0])
+    const id = a.get('Id')
+    const target = a.get('Target')
+    if (id && target) out.set(id, { target, external: a.get('TargetMode') === 'External' })
+  }
+  return out
+}
+
+/** The name of a part in the zip, from a target relative to the folder of another part. */
+function partName(fromFolder: string, target: string): string {
+  return target.startsWith('/') ? target.slice(1) : posix.normalize(posix.join(fromFolder, target))
+}
+
+/** "https://www.youtube.com/watch?v=…" for a YouTube link in any form (embed, short), or null. */
+export function youtubeWatchLink(url: string): { link: string; start?: number } | null {
+  const m = url.match(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?(?:.*&)?v=|v\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i)
+  if (!m) return null
+  const start = Number(url.match(/[?&#](?:start|t)=(\d+)/)?.[1])
+  return { link: `https://www.youtube.com/watch?v=${m[1]}`, ...(start > 0 ? { start } : {}) }
+}
+
+/** One video found on a slide, before its file is ready. */
+export interface FoundVideo {
+  /** Index of the slide among all slides (0 = first), and among the slides that are not hidden. */
+  slide: number
+  shownSlide: number | null
+  rect: PageVideo['rect']
+  slideAspect: number
+  /** Where the video is: a part in the zip, a link to a file, or a YouTube link. */
+  where: { kind: 'embedded'; part: string } | { kind: 'linked'; target: string } | { kind: 'youtube'; link: string; start?: number }
+}
+
+/** Find the videos on the slides of a .pptx, in slide order (only the first video of each slide), and count the slides. */
+export async function findSlideVideos(pptxPath: string): Promise<{ videos: FoundVideo[]; slideCount: number }> {
+  const texts = await readZipTexts(
+    pptxPath,
+    (n) => n === 'ppt/presentation.xml' || n === 'ppt/_rels/presentation.xml.rels' || /^ppt\/slides\/(_rels\/)?slide\d+\.xml(\.rels)?$/.test(n)
+  )
+  const presentation = texts.get('ppt/presentation.xml') ?? ''
+  const size = presentation.match(/<p:sldSz\b[^>]*>/)?.[0]
+  const sizeAttrs = attributes(size ?? '')
+  const slideWidth = Number(sizeAttrs.get('cx')) || 12192000
+  const slideHeight = Number(sizeAttrs.get('cy')) || 6858000
+  const presentationRels = relationships(texts.get('ppt/_rels/presentation.xml.rels'))
+
+  // The slides in show order (the list in presentation.xml, not the file names).
+  const slideParts: string[] = []
+  for (const m of presentation.matchAll(/<p:sldId\b[^>]*>/g)) {
+    const rel = presentationRels.get(attributes(m[0]).get('r:id') ?? '')
+    if (rel) slideParts.push(partName('ppt', rel.target))
+  }
+
+  const found: FoundVideo[] = []
+  let shown = 0
+  slideParts.forEach((part, slide) => {
+    const xml = texts.get(part) ?? ''
+    const hidden = /<p:sld\b[^>]*\bshow="(0|false)"/.test(xml)
+    const shownSlide = hidden ? null : shown++
+    const rels = relationships(texts.get(part.replace(/slides\/(slide\d+\.xml)$/, 'slides/_rels/$1.rels')))
+    for (const pic of xml.match(/<p:pic>[\s\S]*?<\/p:pic>/g) ?? []) {
+      const embedId = pic.match(/<p14:media\b[^>]*\br:embed="([^"]+)"/)?.[1]
+      const linkId = pic.match(/<a:(?:videoFile|quickTimeFile)\b[^>]*\br:link="([^"]+)"/)?.[1]
+      if (!embedId && !linkId) continue
+      const off = attributes(pic.match(/<a:off\b[^>]*>/)?.[0] ?? '')
+      const ext = attributes(pic.match(/<a:ext\b[^>]*\bcx="[^>]*>/)?.[0] ?? '')
+      const rect = {
+        x: (Number(off.get('x')) || 0) / slideWidth,
+        y: (Number(off.get('y')) || 0) / slideHeight,
+        width: (Number(ext.get('cx')) || slideWidth) / slideWidth,
+        height: (Number(ext.get('cy')) || slideHeight) / slideHeight
+      }
+      const base = { slide, shownSlide, rect, slideAspect: slideWidth / slideHeight }
+      const embedded = embedId ? rels.get(embedId) : undefined
+      const linked = linkId ? rels.get(linkId) : undefined
+      if (embedded && !embedded.external) {
+        found.push({ ...base, where: { kind: 'embedded', part: partName('ppt/slides', embedded.target) } })
+      } else if (linked && !linked.external) {
+        found.push({ ...base, where: { kind: 'embedded', part: partName('ppt/slides', linked.target) } })
+      } else if (linked) {
+        const yt = /^https?:/i.test(linked.target) ? youtubeWatchLink(linked.target) : null
+        if (yt) found.push({ ...base, where: { kind: 'youtube', ...yt } })
+        else if (!/^https?:/i.test(linked.target)) found.push({ ...base, where: { kind: 'linked', target: linked.target } })
+      } else {
+        continue
+      }
+      break // One video per slide.
+    }
+  })
+  return { videos: found, slideCount: slideParts.length }
+}
+
+/** Convert a video that the screens cannot play to MP4 (H.264 and AAC). */
+function convertToMp4(input: string, output: string): Promise<void> {
+  const ffmpeg = ffmpegPath()
+  if (!ffmpeg) return Promise.reject(new Error('ffmpeg is missing'))
+  const tmp = `${output}.part.mp4`
+  const args = ['-y', '-i', input, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', tmp]
+  return new Promise((done, fail) => {
+    execFile(ffmpeg, args, { timeout: 30 * 60_000, windowsHide: true }, (err) => {
+      if (err) return fail(err)
+      import('node:fs/promises').then((fs) => fs.rename(tmp, output)).then(done, fail)
+    })
+  })
+}
+
+/** Make the file of a video ready in the media cache, and return its path. */
+async function videoFile(video: FoundVideo, index: number, pptxCopy: string, pptxOriginal: string): Promise<string | null> {
+  let file: string
+  if (video.where.kind === 'embedded') {
+    const name = basename(pptxCopy, extname(pptxCopy))
+    file = join(cacheDir(), `${name}.video${index + 1}${extname(video.where.part).toLowerCase()}`)
+    if (!existsSync(file) && !(await extractZipEntry(pptxCopy, video.where.part, file))) return null
+  } else if (video.where.kind === 'linked') {
+    const target = video.where.target
+    const source = /^file:/i.test(target) ? fileURLToPath(target) : resolve(dirname(pptxOriginal), target)
+    if (!existsSync(source)) return null
+    file = await cacheFile(source, () => {})
+  } else {
+    return null
+  }
+  if (playable.has(extname(file).toLowerCase())) return file
+  const mp4 = `${file}.mp4`
+  if (!existsSync(mp4)) await convertToMp4(file, mp4)
+  return mp4
+}
+
+/**
+ * The videos of a .pptx, ready to play. `pageCount` is the number of pages of
+ * its PDF: hidden slides are usually not in the PDF, but when the page count
+ * matches all slides, all slides are counted.
+ */
+export async function slideVideos(pptxCopy: string, pptxOriginal: string, pageCount: number): Promise<PageVideo[]> {
+  let found: Awaited<ReturnType<typeof findSlideVideos>>
+  try {
+    found = await findSlideVideos(pptxCopy)
+  } catch (err) {
+    console.warn('Could not read the videos of', pptxOriginal, err)
+    return []
+  }
+  const allSlides = found.slideCount === pageCount
+  const out: PageVideo[] = []
+  for (const [i, video] of found.videos.entries()) {
+    const page = allSlides ? video.slide : video.shownSlide
+    if (page === null || page >= pageCount) continue
+    const base = { page, rect: video.rect, slideAspect: video.slideAspect }
+    try {
+      if (video.where.kind === 'youtube') {
+        const addresses = streamAddresses(video.where.link, youtubeHeight)
+        out.push({ ...base, source: 'youtube', url: addresses.video, audioUrl: addresses.audio, link: video.where.link, ...(video.where.start ? { start: video.where.start } : {}) })
+        continue
+      }
+      const file = await videoFile(video, i, pptxCopy, pptxOriginal)
+      if (file) out.push({ ...base, source: video.where.kind, url: mediaUrl(file) })
+    } catch (err) {
+      console.warn('Could not get a video of', pptxOriginal, err)
+    }
+  }
+  return out
+}

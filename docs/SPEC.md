@@ -51,8 +51,9 @@ Requirements:
   Microsoft PowerPoint when it is installed (through PowerShell, without a
   window). Otherwise use LibreOffice in headless mode
   (`soffice --headless --convert-to pdf`). Do not try
-  to render .pptx directly. Animations and embedded video in .pptx are not
-  supported; the team plays those parts as separate video files.
+  to render .pptx directly. Animations in .pptx are not
+  supported. Videos on the slides play over the slide pictures (section 6,
+  "Videos in PowerPoint").
 - Folder watching: `chokidar`.
 - Storage: JSON files for services and settings. SQLite (or a JSON index) for
   the search index of large folders (hymns, Bible).
@@ -418,6 +419,28 @@ See `docs/design/Preview-*.dc.html`.
 - **Image:** Fit / Fill (crop) / Blur sides; background; auto next after N s;
   rotate by EXIF.
 - **Slides (PDF from .pptx):** page view, page thumbnails, prev/next.
+- **Videos in PowerPoint.** The PDF of a .pptx has only a still picture of
+  each video, so the app also reads the slides of the .pptx
+  (`src/main/slideVideos.ts`) and finds the first video of each slide:
+  - a video file inside the .pptx: copied out to the media cache;
+  - a video file linked from the .pptx: copied to the media cache (a missing
+    file is left out);
+  - a YouTube "Online video": plays from YouTube like a YouTube item that
+    plays from the internet (section 13), at 1080 lines at most, from the start
+    time of the link if it has one. Other websites are left out.
+  - Files that the screens cannot play (for example .wmv, .avi) are converted
+    to MP4 once, with the ffmpeg that comes with the app.
+  - Hidden slides are not in the PDF, so their videos are skipped.
+  When a slide with a video shows, its video plays over the slide picture, at
+  its place on the slide, from the start. It starts by itself (not on a
+  click, as PowerPoint can do) and keeps its last picture at the end; the
+  slide stays. The live row then has the video controls (play/pause, −10 s,
+  +10 s, time bar, volume), and the sound follows the usual rules (one output
+  plays it, sound device, vMix copy, auto duck). The thumbnails mark slides
+  with a video ("▶ Video"), and the info line counts them. A video that
+  cannot be read is left out, and the slide shows its still picture. Not
+  supported: more than one video on a slide, videos inside a group of shapes
+  (placed at the group's place), sound-only files on slides, and animations.
 - **Window capture:** the live window, "Change window…", and "Cut off edges"
   (top, bottom, left, right, in % of the window). See section 13.
 

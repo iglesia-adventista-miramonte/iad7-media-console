@@ -48,7 +48,8 @@ const en = {
   ytLiveStream: 'This is a live stream. Only videos that ended can be downloaded.',
   ytFileMissing: 'The download ended, but the file was not found.',
   ytNoStream: 'YouTube did not give a video that the app can play from the internet. Download it instead.',
-  notZip: 'Not a zip file'
+  notZip: 'Not a zip file',
+  zipTooLarge: 'A file inside the presentation is 4 GB or larger, which is not supported'
 }
 
 const es: typeof en = {
@@ -96,7 +97,8 @@ const es: typeof en = {
   ytLiveStream: 'Es una transmisión en directo. Solo se pueden descargar videos que ya terminaron.',
   ytFileMissing: 'La descarga terminó, pero no se encontró el archivo.',
   ytNoStream: 'YouTube no dio un video que la aplicación pueda reproducir desde internet. Descárgalo en su lugar.',
-  notZip: 'No es un archivo zip'
+  notZip: 'No es un archivo zip',
+  zipTooLarge: 'Un archivo dentro de la presentación mide 4 GB o más, y eso no se puede usar'
 }
 
 /** The text of the chosen language. setMainLanguage() changes this object in place. */

@@ -10,7 +10,8 @@ import { mainStrings } from './strings'
  * Convert PowerPoint files to PDF (SPEC section 3). On Windows, use Microsoft
  * PowerPoint when it is installed: it draws the slides exactly as the author
  * saw them. Otherwise use LibreOffice in headless mode.
- * Animations and embedded video are not supported.
+ * Animations are not supported. Videos on the slides are found separately
+ * (see slideVideos.ts), because the PDF has only a still picture of them.
  */
 
 function candidates(): string[] {

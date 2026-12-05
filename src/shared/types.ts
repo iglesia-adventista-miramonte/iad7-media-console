@@ -785,6 +785,8 @@ export interface ServiceItem {
   /** Slides: one picture per page (media:// URLs), and the text of each page. */
   pageUrls?: string[]
   pageTexts?: string[]
+  /** PowerPoint: the videos on the slides (SPEC 6, "Videos in PowerPoint"). */
+  pageVideos?: PageVideo[]
   /** Bible: the passage. */
   bible?: BibleRef
   /** Song (.txt): the stanzas, one per screen. */
@@ -883,6 +885,8 @@ export interface ContentLayer {
   /** Slides: the page shown now (0 = first) and the pictures of all pages. */
   page?: number
   pageUrls?: string[]
+  /** Slides: the videos on the pages; the one on the page shown now plays. */
+  pageVideos?: PageVideo[]
   /**
    * Changes every time something goes live. Groups that got the same item in
    * one "Go live" share the take, so their video is the same playback.
@@ -896,6 +900,29 @@ export interface ContentLayer {
   ended?: boolean
   /** Countdown: the time (ms) when it reaches 0:00. */
   endsAt?: number
+}
+
+/**
+ * A video on a PowerPoint slide: a video file inside the .pptx (or linked to
+ * it), or a YouTube video. It plays over the slide picture, at its place.
+ */
+export interface PageVideo {
+  /** The page (0 = first) of the slides item. */
+  page: number
+  /** Where it came from: a file in the presentation, a linked file, or YouTube. */
+  source: 'embedded' | 'linked' | 'youtube'
+  /** media:// address of the video (for YouTube: the picture). */
+  url: string
+  /** YouTube: the sound, which plays next to the picture. */
+  audioUrl?: string
+  /** YouTube: the link of the video page. */
+  link?: string
+  /** YouTube: the start time (seconds) from the link, if it has one. */
+  start?: number
+  /** Its place on the slide, as parts of the slide width and height (0..1). */
+  rect: { x: number; y: number; width: number; height: number }
+  /** Width / height of the slide, to place the video on the slide picture. */
+  slideAspect: number
 }
 
 /** Text over everything else of the group (Bible verses now; messages later). */

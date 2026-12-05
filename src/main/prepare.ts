@@ -1,8 +1,9 @@
-import type { CacheState, ItemType } from '../shared/types'
+import type { CacheState, ItemType, PageVideo } from '../shared/types'
 import { cacheFile, mediaUrl } from './cache'
 import { readTextFile } from './fileText'
 import { renderPdfPages } from './pdfPages'
 import { convertToPdf } from './pptx'
+import { slideVideos } from './slideVideos'
 
 /**
  * Make a file ready to show: copy it to the local cache, then (by type)
@@ -16,6 +17,7 @@ export interface Prepared {
   url: string
   pageUrls?: string[]
   pageTexts?: string[]
+  pageVideos?: PageVideo[]
   stanzas?: string[]
 }
 
@@ -49,7 +51,18 @@ export async function prepareFile(
     }
     onState('rendering', 0)
     const pages = await renderPdfPages(pdf, (f) => onState('rendering', f))
-    return { localCopyPath: cached, url: pages.pageUrls[0], pageUrls: pages.pageUrls, pageTexts: pages.texts }
+    // PowerPoint: the PDF has only still pictures of the videos; get the videos too.
+    const isPptx = /\.(pptx|ppsx|pptm|ppsm)$/i.test(cached)
+    if (isPptx) onState('converting')
+    const pageVideos = isPptx ? await slideVideos(cached, path, pages.pageUrls.length) : []
+    return {
+      localCopyPath: cached,
+      url: pages.pageUrls[0],
+      pageUrls: pages.pageUrls,
+      pageTexts: pages.texts,
+      // Also when there are none now, so videos from an older version of the file do not stay.
+      pageVideos: pageVideos.length ? pageVideos : undefined
+    }
   }
   return { localCopyPath: cached, url: mediaUrl(cached) }
 }

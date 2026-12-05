@@ -1307,6 +1307,17 @@
   background: rgba(0, 0, 0, 0.7);
   border-radius: 3px;
 }
+/* PowerPoint: this slide has a video (preview thumbnails). */
+.thumb-has-video {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 3px;
+}
 
 /* ---- Step 6: Bible tab ---- */
 .bible-side {

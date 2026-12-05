@@ -428,7 +428,9 @@ function VolumeControl({ value, onChange }: { value: number; onChange: (v: numbe
 function LiveContentRow({ state, content, groups }: { state: ServiceState; content: ContentLayer; groups: GroupView[] }) {
   const item = findOrderItem(state, content.itemId)
   const playback = state.playback[content.take]
-  const duration = playback?.duration || item?.duration || 0
+  // PowerPoint: the slide shown now has a video. It has the same controls as a video item.
+  const slideVideo = content.type === 'slides' ? content.pageVideos?.find((v) => v.page === (content.page ?? 0)) : undefined
+  const duration = playback?.duration || (slideVideo ? 0 : item?.duration) || 0
 
   return (
     <div className="live-now">
@@ -445,7 +447,7 @@ function LiveContentRow({ state, content, groups }: { state: ServiceState; conte
           </span>
         </>
       )}
-      {content.type === 'video' ? (
+      {content.type === 'video' || slideVideo ? (
         <div className="video-controls live-video">
           <MediaButton
             icon={content.playing ? 'pause' : 'play'}
@@ -454,7 +456,12 @@ function LiveContentRow({ state, content, groups }: { state: ServiceState; conte
           />
           <MediaButton icon="back10" label={strings.back10} quiet onClick={() => void api.seek(content.take, (playback?.currentTime ?? 0) - 10)} />
           <MediaButton icon="forward10" label={strings.forward10} quiet onClick={() => void api.seek(content.take, (playback?.currentTime ?? 0) + 10)} />
-          <SeekBar time={playback?.currentTime} duration={duration} url={content.url} onSeek={(t) => void api.seek(content.take, t)} />
+          <SeekBar
+            time={playback?.currentTime}
+            duration={duration}
+            url={slideVideo?.url ?? content.url}
+            onSeek={(t) => void api.seek(content.take, t)}
+          />
           {item && (
             <VolumeControl
               value={item.settings.volume ?? 1}

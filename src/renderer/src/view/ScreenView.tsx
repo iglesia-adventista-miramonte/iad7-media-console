@@ -57,6 +57,17 @@ export function ScreenView(props: ScreenViewProps) {
       {showIdle && <IdleScreen idle={props.idle} logoUrl={props.logoUrl} />}
       {content?.type === 'image' && <ImageContent key={content.take} content={content} />}
       {content?.type === 'slides' && <SlidesContent key={content.take} content={content} />}
+      {content?.type === 'slides' && (
+        <SlideVideo
+          content={content}
+          audio={!!props.audio}
+          onPlayback={props.onPlayback}
+          syncTime={props.syncTime}
+          itemsVolume={props.itemsVolume ?? 1}
+          audioDevice={props.audioDevice ?? ''}
+          streamDevice={props.streamDevice ?? ''}
+        />
+      )}
       {content?.type === 'countdown' && <CountdownContent content={content} logoUrl={props.logoUrl} />}
       {content?.type === 'capture' && <CaptureContent content={content} fps={props.captureFps ?? 30} hint={!!props.captureHint} />}
       {content?.type === 'video' && (
@@ -242,6 +253,41 @@ function SlidesContent({ content }: { content: ContentLayer }) {
     return () => images.forEach((img) => (img.src = ''))
   }, [urls.join('|')])
   return <img className="layer media-contain" src={urls[page]} alt="" />
+}
+
+/**
+ * PowerPoint: the video on the page shown now, over the slide picture at the
+ * place PowerPoint shows it. It starts when its page shows, and keeps its last
+ * picture at the end. A new page is a new video (key), so it starts from the beginning.
+ */
+function SlideVideo(props: Omit<Parameters<typeof VideoContent>[0], 'content'> & { content: ContentLayer }) {
+  const { content } = props
+  const page = content.page ?? 0
+  const video = content.pageVideos?.find((v) => v.page === page)
+  if (!video) return null
+  const a = video.slideAspect || 16 / 9
+  const r = video.rect
+  const asVideo: ContentLayer = {
+    ...content,
+    type: 'video',
+    url: video.url,
+    audioUrl: video.audioUrl,
+    settings: { ...content.settings, start: video.start, end: undefined, fade: false, endAction: 'hold' }
+  }
+  return (
+    // The box of the slide picture ("contain" in the screen box), then the place of the video in it.
+    <div
+      className="slide-video-box"
+      style={{ width: `min(100cqw, ${100 * a}cqh)`, height: `min(100cqh, ${100 / a}cqw)` }}
+    >
+      <div
+        className="slide-video"
+        style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.width * 100}%`, height: `${r.height * 100}%` }}
+      >
+        <VideoContent key={`${content.take}-${page}`} {...props} content={asVideo} />
+      </div>
+    </div>
+  )
 }
 
 function VideoContent(props: {
