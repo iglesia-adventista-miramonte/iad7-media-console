@@ -4,6 +4,7 @@ import { extname, relative, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { cacheDir } from './cache'
 import { hymnalFile } from './hymnal'
+import { serveStream } from './youtube'
 
 const mimeTypes: Record<string, string> = {
   '.mp4': 'video/mp4',
@@ -85,9 +86,12 @@ export function registerMediaScheme(): void {
  * music of the old hymnal as media://hymnal-old/<path in its folder>.
  * Only files inside those two folders can be loaded. Range requests are
  * supported, so the video player can jump to any time.
+ * media://youtube/video?… and media://youtube/audio?… are a YouTube video
+ * played without a download (SPEC 13): the bytes come from YouTube.
  */
 export function handleMediaScheme(): void {
   protocol.handle('media', (request) => {
+    if (new URL(request.url).hostname === 'youtube') return serveStream(request, cors)
     const file = mediaFile(request.url)
     if (!file) return new Response('Not found', { status: 404 })
     const size = statSync(file).size

@@ -186,6 +186,8 @@ function needsFile(item: ServiceItem): boolean {
 function restoreItem(item: ServiceItem): void {
   item.settings = { ...defaultSettings(item.type), ...item.settings }
   if (item.status === 'live') item.status = 'pending'
+  // A YouTube item that plays from the internet has no file: check the link again.
+  if (item.youtube?.mode === 'stream') return startStream(item)
   // A YouTube item whose file is not there (the app closed during the download, or the file was deleted): download again.
   if (item.youtube && (!item.path || !existsSync(item.path))) return startDownload(item)
   const pagesMissing = item.type === 'slides' && !item.pageUrls?.length
@@ -393,6 +395,7 @@ function startCopy(item: ServiceItem): void {
 export function retryCopy(itemId: string): void {
   const item = findItem(itemId)
   if (item?.hymn) applyHymn(item)
+  else if (item?.youtube?.mode === 'stream' && item.cache === 'error') startStream(item)
   else if (item?.youtube && item.cache === 'error' && (!item.path || !existsSync(item.path))) startDownload(item)
   else if (item && item.cache === 'error') startCopy(item)
   changed()
@@ -403,10 +406,14 @@ export function retryCopy(itemId: string): void {
 /** Downloads that run now, by item id. */
 const downloads = new Map<string, youtube.DownloadJob>()
 
-/** Add a YouTube video or song to the order. It downloads now; the row shows the progress. */
+/**
+ * Add a YouTube video or song to the order. It downloads now; the row shows
+ * the progress. A "stream" video is not downloaded: it plays from YouTube.
+ */
 export function addYoutube(request: YoutubeRequest): string {
   saveUndo('add')
   const type = request.mode === 'audio' ? 'audio' : 'video'
+  const stream = request.mode === 'stream'
   const item: ServiceItem = {
     id: randomUUID(),
     type,
@@ -417,12 +424,47 @@ export function addYoutube(request: YoutubeRequest): string {
     status: 'pending',
     duration: request.duration || undefined,
     settings: defaultSettings(type),
-    youtube: { url: request.url, mode: request.mode, height: request.height, folder: request.folder }
+    youtube: { url: request.url, mode: request.mode, height: request.height, folder: stream ? '' : request.folder }
   }
   service.items.push(item)
-  startDownload(item)
+  if (stream) startStream(item)
+  else startDownload(item)
   changed()
   return item.id
+}
+
+/**
+ * A YouTube video that plays from the internet (SPEC 13): get its addresses
+ * now, so a problem (no internet, a private video) shows in the row before
+ * the service. The screens load the media:// addresses; the main process gets
+ * new addresses from YouTube when the old ones get too old.
+ */
+function startStream(item: ServiceItem): void {
+  const source = item.youtube
+  if (!source) return
+  item.path = ''
+  item.localCopyPath = undefined
+  item.cache = 'downloading'
+  item.cacheProgress = undefined
+  item.cacheError = undefined
+  item.url = undefined
+  item.audioUrl = undefined
+  youtube
+    .checkStream(source.url, source.height)
+    .then(() => {
+      // The item may have been removed or changed in the meantime.
+      if (item.youtube !== source) return
+      const addresses = youtube.streamAddresses(source.url, source.height)
+      item.url = addresses.video
+      item.audioUrl = addresses.audio
+      item.cache = 'ready'
+    })
+    .catch((err: Error) => {
+      if (item.youtube !== source) return
+      item.cache = 'error'
+      item.cacheError = err.message
+    })
+    .finally(() => changed())
 }
 
 /** Download the file of a YouTube item, then copy it to the media cache like any other file. */
@@ -468,7 +510,7 @@ function stopRemovedDownloads(): void {
 /** Items that came back with Undo: a download that was stopped starts again. */
 function resumeDownloads(): void {
   for (const item of service.items) {
-    if (item.youtube && !item.path && !downloads.has(item.id)) startDownload(item)
+    if (item.youtube && item.youtube.mode !== 'stream' && !item.path && !downloads.has(item.id)) startDownload(item)
   }
 }
 
@@ -711,6 +753,7 @@ function goLiveIn(groupIds: string[], itemId: string, page = 0): void {
         type: item.type,
         title: item.title,
         url: item.url ?? '',
+        ...(item.audioUrl ? { audioUrl: item.audioUrl } : {}),
         settings: item.settings,
         take: t,
         playing: true,

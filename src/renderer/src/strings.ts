@@ -98,9 +98,20 @@ const en = {
   ytLookup: 'Look up',
   ytLooking: 'Looking up the video…',
   ytSetup: (fraction: number) => `Getting the YouTube downloader (only the first time)… ${Math.round(fraction * 100)}%`,
-  ytKind: 'Download',
+  ytKind: 'Add as',
   ytVideo: 'Video (MP4)',
   ytAudio: 'Sound only (MP3)',
+  ytStream: 'Play from YouTube (no download)',
+  ytStreamAdd: 'Add',
+  ytStreamHelp:
+    'The video plays from YouTube during the service, without ads and without the YouTube buttons. Nothing is saved on this computer, so it needs internet the whole time. If the internet is slow or stops, the video stops too: for an important video, download it.',
+  ytStreamBigNote: 'Large sizes need a fast internet connection and a fast computer. 1080 is enough for most projectors.',
+  ytStreamTag: 'YouTube',
+  ytStreamRowHint: 'Plays from YouTube: it needs internet.',
+  ytStreamMeta: 'plays from YouTube (needs internet)',
+  notReadyStream: 'Checking the YouTube link…',
+  retryStream: 'Try again',
+  streamError: 'YouTube problem',
   ytQuality: 'Picture size',
   ytAudioNote: 'An MP3 is an audio item: it plays on the audio layer, like other music in the playlist.',
   ytSaveIn: 'Save in',
@@ -108,7 +119,7 @@ const en = {
   ytCancel: 'Cancel',
   ytAdd: 'Download and add',
   ytHelp: 'The item is added to the playlist now, and the row shows the download. It can go live when it is ready.',
-  ytRights: 'Download only videos that the church may show.',
+  ytRights: 'Use only videos that the church may show.',
   ytBigNote: 'Large sizes take longer to download and need a fast computer. 1080 is enough for most projectors.',
   ytHeight: (h: number) => (h >= 2160 ? '4K' : h >= 1440 ? '1440' : `${h}`),
   ytBytes: (bytes: number) => (bytes ? (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`) : ''),
@@ -272,6 +283,7 @@ const en = {
   slideCount: (n: number) => (n === 1 ? '1 slide' : `${n} slides`),
   cacheStates: (item: ServiceItem): string => {
     const pct = Math.round((item.cacheProgress ?? 0) * 100)
+    if (item.cache === 'downloading' && item.youtube?.mode === 'stream') return 'checking the link…'
     if (item.cache === 'downloading') return `downloading ${pct}%`
     if (item.cache === 'converting' && item.youtube) return item.youtube.mode === 'audio' ? 'making MP3…' : 'joining picture and sound…'
     if (item.cache === 'copying') return `copying ${pct}%`
@@ -877,9 +889,20 @@ const es: typeof en = {
   ytLookup: 'Buscar',
   ytLooking: 'Buscando el video…',
   ytSetup: (fraction: number) => `Obteniendo el descargador de YouTube (solo la primera vez)… ${Math.round(fraction * 100)}%`,
-  ytKind: 'Descargar',
+  ytKind: 'Agregar como',
   ytVideo: 'Video (MP4)',
   ytAudio: 'Solo sonido (MP3)',
+  ytStream: 'Reproducir desde YouTube (sin descargar)',
+  ytStreamAdd: 'Agregar',
+  ytStreamHelp:
+    'El video se reproduce desde YouTube durante el culto, sin anuncios y sin los botones de YouTube. No se guarda nada en esta computadora, así que necesita internet todo el tiempo. Si el internet está lento o se corta, el video también se detiene: para un video importante, descárgalo.',
+  ytStreamBigNote: 'Los tamaños grandes necesitan una conexión a internet rápida y una computadora rápida. 1080 es suficiente para la mayoría de los proyectores.',
+  ytStreamTag: 'YouTube',
+  ytStreamRowHint: 'Se reproduce desde YouTube: necesita internet.',
+  ytStreamMeta: 'se reproduce desde YouTube (necesita internet)',
+  notReadyStream: 'Revisando el enlace de YouTube…',
+  retryStream: 'Intentar otra vez',
+  streamError: 'problema con YouTube',
   ytQuality: 'Tamaño de imagen',
   ytAudioNote: 'Un MP3 es un elemento de audio: suena en la capa de audio, como la otra música de la lista.',
   ytSaveIn: 'Guardar en',
@@ -887,7 +910,7 @@ const es: typeof en = {
   ytCancel: 'Cancelar',
   ytAdd: 'Descargar y agregar',
   ytHelp: 'El elemento se agrega a la lista ahora y la fila muestra la descarga. Se puede mostrar en vivo cuando esté listo.',
-  ytRights: 'Descarga solo videos que la iglesia puede mostrar.',
+  ytRights: 'Usa solo videos que la iglesia puede mostrar.',
   ytBigNote: 'Los tamaños grandes tardan más en descargarse y necesitan una computadora rápida. 1080 es suficiente para la mayoría de los proyectores.',
   ytHeight: (h: number) => (h >= 2160 ? '4K' : h >= 1440 ? '1440' : `${h}`),
   ytBytes: (bytes: number) => (bytes ? (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`) : ''),
@@ -1053,6 +1076,7 @@ const es: typeof en = {
   slideCount: (n: number) => (n === 1 ? '1 diapositiva' : `${n} diapositivas`),
   cacheStates: (item: ServiceItem): string => {
     const pct = Math.round((item.cacheProgress ?? 0) * 100)
+    if (item.cache === 'downloading' && item.youtube?.mode === 'stream') return 'revisando el enlace…'
     if (item.cache === 'downloading') return `descargando ${pct}%`
     if (item.cache === 'converting' && item.youtube) return item.youtube.mode === 'audio' ? 'creando MP3…' : 'uniendo imagen y sonido…'
     if (item.cache === 'copying') return `copiando ${pct}%`

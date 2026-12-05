@@ -137,7 +137,13 @@ function ItemPreview({ state, item }: { state: ServiceState; item: ServiceItem }
           )}
           {!ready && (
             <span className="dim preview-wait">
-              {item.cache === 'error' ? item.cacheError : item.youtube && !item.path ? `${strings.notReadyDownload} (${strings.cacheStates(item)})` : strings.notReady}
+              {item.cache === 'error'
+                ? item.cacheError
+                : item.youtube?.mode === 'stream'
+                  ? strings.notReadyStream
+                  : item.youtube && !item.path
+                    ? `${strings.notReadyDownload} (${strings.cacheStates(item)})`
+                    : strings.notReady}
             </span>
           )}
           {item.type === 'audio' && ready && <span className="preview-wait audio-preview">♪ {strings.audioItemNote}</span>}
@@ -207,7 +213,7 @@ export function NotesAndStatus({ item }: { item: ServiceItem }) {
       )}
       {item.cache === 'error' && (
         <button className="btn btn-small" onClick={() => void api.retryCopy(item.id)}>
-          {item.youtube && !item.path ? strings.retryDownload : strings.retryCopy}
+          {item.youtube?.mode === 'stream' ? strings.retryStream : item.youtube && !item.path ? strings.retryDownload : strings.retryCopy}
         </button>
       )}
       <button className="btn btn-small btn-quiet" onClick={async () => warnIfLive(await api.removeItem(item.id), strings.liveBlockedRemove)}>
@@ -224,6 +230,8 @@ function metaLine(item: ServiceItem): string {
   if (item.type === 'slides' && item.pageUrls) parts.push(strings.slideCount(item.pageUrls.length))
   // A hymn plays from the hymnal folder: it has no local copy.
   if (item.hymn) parts.push(strings.hymnMusicNote(strings.hymnAudio[item.hymn.audio]))
+  // A YouTube video that plays from the internet has no local copy.
+  else if (item.youtube?.mode === 'stream') parts.push(item.cache === 'ready' ? strings.ytStreamMeta : strings.cacheStates(item))
   else parts.push(item.cache === 'ready' ? strings.localCopyOk : strings.cacheStates(item))
   return parts.join(' · ')
 }

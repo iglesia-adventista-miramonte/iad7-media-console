@@ -27,7 +27,9 @@ output to several screens (projector, participant monitor).
   top, pointer hidden, never closed during a session. The one exception is the
   "Hide screens" button: the operator hides them to use another program
   (Zoom, a browser) on those screens.
-- Play media from a local cached copy, not directly from a network share.
+- Play media from a local cached copy, not directly from a network share. The
+  one exception is a YouTube item the operator chose to play from YouTube
+  without a download (SPEC 13).
 - Follow the build order in `docs/SPEC.md` section 9. Finish one step and make
   it work before the next step.
 - Write docs, comments meant for people, and explanations in plain, literal

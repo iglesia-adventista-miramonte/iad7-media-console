@@ -129,8 +129,11 @@ export type Language = 'es' | 'en'
 
 // ---- YouTube download (yt-dlp) ----
 
-/** Video (MP4) or only the sound (MP3). */
-export type YoutubeMode = 'video' | 'audio'
+/**
+ * Video (MP4) or only the sound (MP3), both downloaded; or "stream": play the
+ * video from YouTube without a download (SPEC 13).
+ */
+export type YoutubeMode = 'video' | 'audio' | 'stream'
 
 export interface YoutubeChoices {
   mode: YoutubeMode
@@ -157,11 +160,12 @@ export interface YoutubeInfo {
   audioBytes: number
 }
 
-/** A playlist item that comes from YouTube: what to download. */
+/** A playlist item that comes from YouTube: what to download, or what to play from YouTube ("stream"). */
 export interface YoutubeSource {
   url: string
   mode: YoutubeMode
   height: number
+  /** The download folder ('' for "stream"). */
   folder: string
 }
 
@@ -761,6 +765,11 @@ export interface ServiceItem {
   localCopyPath?: string
   /** media:// URL of the cached copy, when it is ready. */
   url?: string
+  /**
+   * A YouTube "stream" item: the picture is `url` and the sound is this
+   * address, because YouTube sends them separately (SPEC 13).
+   */
+  audioUrl?: string
   cache: CacheState
   /** 0..1 while copying. */
   cacheProgress?: number
@@ -868,6 +877,8 @@ export interface ContentLayer {
   /** The title of the item (items that are not in the order have no other name on the control window). */
   title?: string
   url: string
+  /** A YouTube "stream" video: its sound, which plays next to the picture (SPEC 13). */
+  audioUrl?: string
   settings: ItemSettings
   /** Slides: the page shown now (0 = first) and the pictures of all pages. */
   page?: number

@@ -68,7 +68,7 @@ export function YoutubeDialog({ onClose, onAdded }: { onClose: () => void; onAdd
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!info) return void lookup(link)
-    if (!folder) return
+    if (!folder && mode !== 'stream') return
     const id = await api.addYoutube({ url: info.url, title: info.title, duration: info.duration, mode, height, folder })
     onAdded(id)
     onClose()
@@ -143,10 +143,13 @@ export function YoutubeDialog({ onClose, onAdded }: { onClose: () => void; onAdd
                   {strings.ytAudio}
                   {audioSize && <span className="dim"> · {audioSize}</span>}
                 </button>
+                <button type="button" className={mode === 'stream' ? 'chip is-on' : 'chip'} onClick={() => setMode('stream')}>
+                  {strings.ytStream}
+                </button>
               </div>
             </div>
 
-            {mode === 'video' && (
+            {(mode === 'video' || mode === 'stream') && (
               <div className="preset-field">
                 <span className="label-inline">{strings.ytQuality}</span>
                 <div className="chips">
@@ -158,26 +161,28 @@ export function YoutubeDialog({ onClose, onAdded }: { onClose: () => void; onAdd
                       onClick={() => setHeight(h.height)}
                     >
                       {strings.ytHeight(h.height)}
-                      {h.bytes > 0 && <span className="dim"> · {strings.ytBytes(h.bytes)}</span>}
+                      {mode === 'video' && h.bytes > 0 && <span className="dim"> · {strings.ytBytes(h.bytes)}</span>}
                     </button>
                   ))}
                 </div>
-                {height > 1080 && <p className="dim small">{strings.ytBigNote}</p>}
+                {height > 1080 && <p className="dim small">{mode === 'stream' ? strings.ytStreamBigNote : strings.ytBigNote}</p>}
               </div>
             )}
             {mode === 'audio' && <p className="dim small">{strings.ytAudioNote}</p>}
 
-            <div className="preset-field">
-              <span className="label-inline">{strings.ytSaveIn}</span>
-              <div className="yt-link-row">
-                <input className="input mono" value={folder} onChange={(e) => setFolder(e.target.value)} spellCheck={false} />
-                <button type="button" className="btn" onClick={() => void pickFolder()}>
-                  {strings.ytChange}
-                </button>
+            {mode !== 'stream' && (
+              <div className="preset-field">
+                <span className="label-inline">{strings.ytSaveIn}</span>
+                <div className="yt-link-row">
+                  <input className="input mono" value={folder} onChange={(e) => setFolder(e.target.value)} spellCheck={false} />
+                  <button type="button" className="btn" onClick={() => void pickFolder()}>
+                    {strings.ytChange}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
             <p className="help small">
-              {strings.ytHelp} {strings.ytRights}
+              {mode === 'stream' ? strings.ytStreamHelp : strings.ytHelp} {strings.ytRights}
             </p>
           </>
         )}
@@ -187,8 +192,8 @@ export function YoutubeDialog({ onClose, onAdded }: { onClose: () => void; onAdd
           <button type="button" className="btn" onClick={onClose}>
             {strings.ytCancel}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={!info || !folder.trim()}>
-            {strings.ytAdd}
+          <button type="submit" className="btn btn-primary" disabled={!info || (mode !== 'stream' && !folder.trim())}>
+            {mode === 'stream' ? strings.ytStreamAdd : strings.ytAdd}
           </button>
         </div>
       </form>

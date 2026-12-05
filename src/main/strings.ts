@@ -47,6 +47,7 @@ const en = {
   ytNoInternet: 'No internet connection, or YouTube did not answer.',
   ytLiveStream: 'This is a live stream. Only videos that ended can be downloaded.',
   ytFileMissing: 'The download ended, but the file was not found.',
+  ytNoStream: 'YouTube did not give a video that the app can play from the internet. Download it instead.',
   notZip: 'Not a zip file'
 }
 
@@ -94,6 +95,7 @@ const es: typeof en = {
   ytNoInternet: 'No hay conexión a internet, o YouTube no respondió.',
   ytLiveStream: 'Es una transmisión en directo. Solo se pueden descargar videos que ya terminaron.',
   ytFileMissing: 'La descarga terminó, pero no se encontró el archivo.',
+  ytNoStream: 'YouTube no dio un video que la aplicación pueda reproducir desde internet. Descárgalo en su lugar.',
   notZip: 'No es un archivo zip'
 }
 

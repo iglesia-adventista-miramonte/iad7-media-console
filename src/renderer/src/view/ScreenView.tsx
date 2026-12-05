@@ -256,6 +256,15 @@ function VideoContent(props: {
   const { content, audio, onPlayback, syncTime, itemsVolume } = props
   const s = content.settings
   const ref = useRef<HTMLVideoElement>(null)
+  // A YouTube "stream" video (SPEC 13): the sound is a second file. Only the
+  // output with the sound loads it; it follows the picture.
+  const soundRef = useRef<HTMLAudioElement>(null)
+  const separate = audio && !!content.audioUrl
+  /** The picture is paused only because the separate sound waits for data. */
+  const waitingForSound = useRef(false)
+  /** The control window says play (read by the timer below). */
+  const wantPlay = useRef(false)
+  wantPlay.current = content.playing && !content.ended
   const lastReport = useRef(0)
   const endedSent = useRef(false)
   const [opacity, setOpacity] = useState(s.fade ? 0 : 1)
@@ -263,27 +272,84 @@ function VideoContent(props: {
   const start = s.start ?? 0
   const loop = s.endAction === 'loop'
   const volume = (s.volume ?? 1) * itemsVolume
+  /** The element that plays the sound: the video itself, or the separate sound. */
+  const soundElement = (): HTMLMediaElement | null => (separate ? soundRef.current : ref.current)
 
   // The output with the sound: use the chosen device, and measure the level.
   const device = s.audioDevice || props.audioDevice
   useEffect(() => {
-    if (audio) applyDevice(ref.current, device)
-  }, [audio, device])
+    if (audio) applyDevice(soundElement(), device)
+  }, [audio, device, separate])
   useEffect(() => {
-    if (!audio || !ref.current) return
-    return meterElement(ref.current, (l, r) => window.mediaConsole.audioLevels('video', l, r))
-  }, [audio])
+    const el = audio ? soundElement() : null
+    if (!el) return
+    return meterElement(el, (l, r) => window.mediaConsole.audioLevels('video', l, r))
+  }, [audio, separate])
   // A copy of the sound for the live stream (vMix), on the second device.
   const copy = audio && wantsCopy(props.streamDevice, device)
-  useEffect(() => (copy && ref.current ? copySound(ref.current, props.streamDevice) : undefined), [copy, props.streamDevice])
+  useEffect(() => {
+    const el = copy ? soundElement() : null
+    return el ? copySound(el, props.streamDevice) : undefined
+  }, [copy, props.streamDevice, separate])
 
-  // Play or pause when the control window says so.
+  // Play or pause when the control window says so. (The separate sound follows the picture: see the events below.)
   useEffect(() => {
     const video = ref.current
     if (!video) return
     if (content.playing && !content.ended) void video.play().catch(() => {})
     else video.pause()
   }, [content.playing, content.ended])
+
+  // The separate sound follows the picture. Both come from the internet, so
+  // either one can wait for data: then the other one waits too. A timer
+  // checks this 5 times a second (events alone start and stop each other).
+  useEffect(() => {
+    if (!separate) return
+    const enough = HTMLMediaElement.HAVE_FUTURE_DATA
+    const timer = setInterval(() => {
+      const video = ref.current
+      const sound = soundRef.current
+      if (!video || !sound) return
+      if (waitingForSound.current) {
+        // Go on when the sound has data (unless the operator paused in the meantime).
+        if (!wantPlay.current) waitingForSound.current = false
+        else if (sound.readyState >= enough) {
+          waitingForSound.current = false
+          void video.play().catch(() => {})
+        }
+        return
+      }
+      if (video.paused) {
+        if (!sound.paused) sound.pause()
+        return
+      }
+      // The picture waits for data: the sound waits too.
+      if (video.readyState < enough) {
+        if (!sound.paused) sound.pause()
+        return
+      }
+      // The sound waits for data: the picture waits too.
+      if (sound.readyState < enough) {
+        waitingForSound.current = true
+        video.pause()
+        return
+      }
+      // Keep them together: a big difference is a jump; a small one is made up by
+      // playing the sound 3 % faster or slower for a moment (the pitch stays the
+      // same). It starts above 0.08 s and stops below 0.02 s, so the speed
+      // changes seldom (each change restarts the sound output a little).
+      const diff = sound.currentTime - video.currentTime
+      let rate = sound.playbackRate
+      if (Math.abs(diff) > 0.3) {
+        sound.currentTime = video.currentTime
+        rate = 1
+      } else if (Math.abs(diff) > 0.08) rate = diff < 0 ? 1.03 : 0.97
+      else if (Math.abs(diff) < 0.02) rate = 1
+      if (sound.playbackRate !== rate) sound.playbackRate = rate
+      if (sound.paused) void sound.play().catch(() => {})
+    }, 200)
+    return () => clearInterval(timer)
+  }, [separate])
 
   // Jump to a time.
   useEffect(() => {
@@ -310,7 +376,8 @@ function VideoContent(props: {
       take: content.take,
       currentTime: video.currentTime,
       duration: Number.isFinite(video.duration) ? video.duration : 0,
-      playing: !video.paused,
+      // Waiting for the separate sound is not a pause for the operator.
+      playing: !video.paused || waitingForSound.current,
       ended
     })
   }
@@ -333,7 +400,8 @@ function VideoContent(props: {
       level = Math.max(0, level)
     }
     setOpacity(level)
-    video.volume = Math.max(0, Math.min(1, volume * level))
+    const sound = soundElement()
+    if (sound) sound.volume = Math.max(0, Math.min(1, volume * level))
     // End point: loop back to the start point, or end the video.
     if (s.end && video.currentTime >= s.end) {
       if (loop) video.currentTime = start
@@ -343,25 +411,45 @@ function VideoContent(props: {
   }
 
   return (
-    <video
-      ref={ref}
-      className="layer media-contain"
-      style={{ opacity, transition: 'opacity 0.25s linear' }}
-      src={content.url}
-      crossOrigin="anonymous"
-      muted={!audio}
-      loop={loop && !s.end}
-      onLoadedMetadata={(e) => {
-        if (start) e.currentTarget.currentTime = start
-        e.currentTarget.volume = s.fade ? 0 : Math.min(1, volume)
-        if (!s.fade) setOpacity(1)
-        if (content.playing && !content.ended) void e.currentTarget.play().catch(() => {})
-        report(false)
-      }}
-      onTimeUpdate={onTimeUpdate}
-      onPlay={() => report(false)}
-      onPause={() => report(false)}
-      onEnded={() => !loop && finish()}
-    />
+    <>
+      <video
+        ref={ref}
+        className="layer media-contain"
+        style={{ opacity, transition: 'opacity 0.25s linear' }}
+        src={content.url}
+        crossOrigin="anonymous"
+        muted={!audio || separate}
+        loop={loop && !s.end}
+        onLoadedMetadata={(e) => {
+          if (start) e.currentTarget.currentTime = start
+          const sound = soundElement()
+          if (sound) sound.volume = s.fade ? 0 : Math.min(1, volume)
+          if (!s.fade) setOpacity(1)
+          if (content.playing && !content.ended) void e.currentTarget.play().catch(() => {})
+          report(false)
+        }}
+        onTimeUpdate={onTimeUpdate}
+        onPlay={(e) => {
+          // The separate sound starts with the picture, not at the next check.
+          const sound = soundRef.current
+          if (sound && sound.paused && sound.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
+            sound.currentTime = e.currentTarget.currentTime
+            void sound.play().catch(() => {})
+          }
+          report(false)
+        }}
+        onPause={() => {
+          // The separate sound stops at once (the timer above starts it again with the picture).
+          if (!waitingForSound.current) soundRef.current?.pause()
+          report(false)
+        }}
+        // A jump (seek, start point, loop): the separate sound jumps too.
+        onSeeking={(e) => {
+          if (soundRef.current) soundRef.current.currentTime = e.currentTarget.currentTime
+        }}
+        onEnded={() => !loop && finish()}
+      />
+      {separate && <audio ref={soundRef} src={content.audioUrl} crossOrigin="anonymous" preload="auto" />}
+    </>
   )
 }

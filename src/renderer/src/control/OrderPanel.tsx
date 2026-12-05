@@ -299,10 +299,16 @@ function OrderRow(props: {
           {item.cache !== 'ready' && item.cache !== 'error' && <CacheProgress item={item} />}
           {item.cache === 'error' && (
             <span className="text-live" title={item.cacheError}>
-              {item.youtube && !item.path ? strings.downloadError : strings.copyError}
+              {item.youtube?.mode === 'stream' ? strings.streamError : item.youtube && !item.path ? strings.downloadError : strings.copyError}
             </span>
           )}
           {item.cache === 'ready' && (item.type === 'video' || item.type === 'audio') && formatTime(item.duration)}
+          {item.cache === 'ready' && item.youtube?.mode === 'stream' && (
+            <span className="dim" title={strings.ytStreamRowHint}>
+              {' '}
+              · {strings.ytStreamTag}
+            </span>
+          )}
           {item.cache === 'ready' && item.type === 'slides' && strings.slideCount(item.pageUrls?.length ?? 0)}
           {item.type === 'bible' && item.bible && strings.verseCount(item.bible.to - item.bible.from + 1)}
           {item.type === 'song' && item.stanzas && strings.stanzaCount(item.stanzas.length)}
@@ -332,7 +338,8 @@ function OrderRow(props: {
 
 /** Copy or download state of a row. A download shows a small bar, because it can take minutes. */
 function CacheProgress({ item }: { item: ServiceItem }) {
-  if (item.cache !== 'downloading') return <>{strings.cacheStates(item)}</>
+  // A YouTube video that plays from the internet only checks the link: no bar.
+  if (item.cache !== 'downloading' || item.youtube?.mode === 'stream') return <>{strings.cacheStates(item)}</>
   return (
     <span className="row-download" title={item.youtube?.url}>
       <span className="row-download-bar">

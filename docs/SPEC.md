@@ -577,7 +577,7 @@ app updates itself from there. No server of our own is needed.
   computer, never in the app.
 - The `ship` skill (`.claude/skills/ship/`) does all the steps.
 
-## 13. Window capture and YouTube download
+## 13. Window capture, YouTube download and YouTube streaming
 
 Both are in the **Add** menu of the playlist.
 
@@ -628,3 +628,47 @@ Both are in the **Add** menu of the playlist.
   changes often. `ffmpeg` comes with the app (`ffmpeg-static`, unpacked from
   app.asar). yt-dlp needs a JavaScript program for YouTube: the app itself runs
   as Node.js for that (`ELECTRON_RUN_AS_NODE=1`, `--js-runtimes node:<app>`).
+
+**YouTube streaming** (a `video` item with `ServiceItem.youtube.mode = 'stream'`)
+- The third choice in the same dialog: "Play from YouTube (no download)". It
+  asks for the picture size, not for a folder. The button is "Add".
+- The video plays from YouTube during the service: only the picture and the
+  sound, in the app's own video player. No ads, no YouTube buttons, title or
+  "More videos". Volume, fades, start and end points, the time bar, the sound
+  device, the level meter and the sound copy for vMix work like for a file.
+- This is the one exception to "play media from a local cached copy": nothing
+  is saved, so it needs internet the whole time. If the internet is slow or
+  stops, the video waits or stops. The dialog says so, and says to download an
+  important video instead.
+- When the item is added (and when the app starts again), the app checks the
+  link: the row says "checking the link…", then shows the length and
+  "· YouTube". A problem (no internet, a private video) shows in the row
+  ("YouTube problem", the reason as a tooltip and in the preview) with "Try
+  again". The preview line says "plays from YouTube (needs internet)".
+- There is no waveform under the time bar (the app has no file to read).
+- How:
+  - yt-dlp gives the addresses of the picture and of the sound (`-J -f`). The
+    app asks for H.264 at the chosen size and AAC stereo sound, so older
+    computers play them smoothly; above 1080 it is VP9. YouTube sends the
+    picture and the sound as two files.
+  - The pages load `media://youtube/video?h=…&link=…` and
+    `media://youtube/audio?…`. The main process gets the bytes from YouTube
+    in pieces of 2 MB and keeps up to 320 MB of pieces in memory. All players
+    (preview, small copies, every output screen) use the same pieces, so each
+    piece comes from YouTube only once. The next piece is fetched ahead.
+  - The answer to a player's request is the whole part it asked for (usually
+    from a point to the end of the file), filled piece by piece while the
+    player reads it. A shorter answer does not work: the player takes it as
+    the end of the file and cannot jump.
+  - YouTube's addresses stop working after about 6 hours. The main process
+    asks yt-dlp again when they have less than 20 minutes left, or when
+    YouTube refuses them (403/404/410). The pages keep the same media://
+    address.
+  - The output with the sound plays the picture (muted) in the `<video>` and
+    the sound in a hidden `<audio>` element. The sound follows the picture:
+    it starts, stops and jumps with it. A timer (5 times a second) checks the
+    two: when one of them waits for data from the internet, the other one
+    waits too. More than 0.3 s apart: the sound jumps to the picture. More
+    than 0.08 s: the sound plays 3 % faster or slower until it is less than
+    0.02 s apart. (Measured: about 0.05 s apart after the first seconds.)
+    The other outputs and the small copies load only the picture.
