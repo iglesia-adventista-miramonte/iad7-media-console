@@ -4,6 +4,7 @@ import { formatCountdown, useNow } from './clock'
 import { mediaErrorText } from './mediaError'
 import { applyDevice, copySound, meterElement, wantsCopy } from './levelMeter'
 import { TextView } from './TextView'
+import { Captions, youtubeViewOf, youtubeWithView } from './Captions'
 import { strings } from '../strings'
 import './view.css'
 
@@ -74,7 +75,7 @@ export function ScreenView(props: ScreenViewProps) {
       {content?.type === 'countdown' && <CountdownContent content={content} logoUrl={props.logoUrl} />}
       {content?.type === 'capture' && <CaptureContent content={content} fps={props.captureFps ?? 30} hint={!!props.captureHint} />}
       {content?.type === 'video' && (
-        <VideoContent
+        <YoutubeVideo
           key={content.take}
           content={content}
           audio={!!props.audio}
@@ -270,11 +271,12 @@ function SlideVideo(props: Omit<Parameters<typeof VideoContent>[0], 'content'> &
   if (!video) return null
   const a = video.slideAspect || 16 / 9
   const r = video.rect
+  const youtube = youtubeWithView(video.link, youtubeViewOf(content, page), video.url, video.audioUrl)
   const asVideo: ContentLayer = {
     ...content,
     type: 'video',
-    url: video.url,
-    audioUrl: video.audioUrl,
+    url: youtube.url,
+    audioUrl: youtube.audioUrl,
     settings: { ...content.settings, start: video.start, end: undefined, fade: false, endAction: 'hold' }
   }
   return (
@@ -287,14 +289,23 @@ function SlideVideo(props: Omit<Parameters<typeof VideoContent>[0], 'content'> &
         className="slide-video"
         style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.width * 100}%`, height: `${r.height * 100}%` }}
       >
-        <VideoContent key={`${content.take}-${page}`} {...props} content={asVideo} />
+        <VideoContent key={`${content.take}-${page}`} {...props} content={asVideo} captionsUrl={youtube.captionsUrl} />
       </div>
     </div>
   )
 }
 
+/** A YouTube item that plays from the internet: the picture size and captions chosen for it. */
+function YoutubeVideo(props: Omit<Parameters<typeof VideoContent>[0], 'captionsUrl'>) {
+  const { content } = props
+  const youtube = youtubeWithView(content.youtubeLink, youtubeViewOf(content), content.url, content.audioUrl)
+  return <VideoContent {...props} content={{ ...content, url: youtube.url, audioUrl: youtube.audioUrl }} captionsUrl={youtube.captionsUrl} />
+}
+
 function VideoContent(props: {
   content: ContentLayer
+  /** YouTube captions (JSON), shown over the picture. */
+  captionsUrl?: string
   audio: boolean
   onPlayback?: (r: PlaybackReport) => void
   syncTime?: number
@@ -317,6 +328,13 @@ function VideoContent(props: {
   const lastReport = useRef(0)
   const endedSent = useRef(false)
   const [opacity, setOpacity] = useState(s.fade ? 0 : 1)
+  // A new address for the same video (YouTube: another picture size): go on at the same time.
+  const shownUrl = useRef(content.url)
+  const resumeAt = useRef<number | null>(null)
+  if (shownUrl.current !== content.url) {
+    shownUrl.current = content.url
+    resumeAt.current = ref.current?.currentTime ?? null
+  }
 
   const start = s.start ?? 0
   const loop = s.endAction === 'loop'
@@ -474,7 +492,9 @@ function VideoContent(props: {
         muted={!audio || separate}
         loop={loop && !s.end}
         onLoadedMetadata={(e) => {
-          if (start) e.currentTarget.currentTime = start
+          const at = resumeAt.current ?? start
+          resumeAt.current = null
+          if (at) e.currentTarget.currentTime = at
           const sound = soundElement()
           if (sound) sound.volume = s.fade ? 0 : Math.min(1, volume)
           if (!s.fade) setOpacity(1)
@@ -506,6 +526,7 @@ function VideoContent(props: {
       {separate && (
         <audio ref={soundRef} src={content.audioUrl} crossOrigin="anonymous" preload="auto" onError={(e) => reportError(e.currentTarget.error)} />
       )}
+      {props.captionsUrl && <Captions url={props.captionsUrl} video={ref} />}
     </>
   )
 }

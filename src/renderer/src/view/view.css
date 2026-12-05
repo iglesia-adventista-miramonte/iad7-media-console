@@ -352,4 +352,30 @@
 .slide-video {
   position: absolute;
   overflow: hidden;
+  /* The captions' size follows the size of the video. */
+  container-type: size;
+}
+
+/* YouTube captions (SPEC 13), over the video at the bottom, like YouTube shows them. */
+.captions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6%;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.captions span {
+  max-width: 86%;
+  padding: 0.08em 0.45em;
+  background: rgba(8, 8, 8, 0.75);
+  color: #fff;
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 4.4cqh;
+  line-height: 1.35;
+  text-align: center;
+  white-space: pre-line;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }

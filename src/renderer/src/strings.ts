@@ -284,6 +284,25 @@ const en = {
   slideVideoCount: (n: number) => (n === 1 ? '1 video' : `${n} videos`),
   slideVideoBadge: 'Video',
   slideVideoHint: 'This slide has a video. It plays on the screens when the slide shows, at its place on the slide.',
+  slideVideoLabel: 'Video on this slide',
+  slideVideoSource: {
+    embedded: 'A video file inside the presentation.',
+    linked: 'A video file linked from the presentation.',
+    youtube: 'A YouTube video (plays from the internet).'
+  },
+  slideVideoControlsHint: 'When this slide is live, the video controls (play, pause, −10 s, +10 s, time, volume) are in the live bar at the bottom.',
+  /** The language code of the app's text, for the names of caption languages. */
+  langCode: 'en',
+  ytViewQuality: 'Quality',
+  ytQualityHint: 'The largest picture size. A smaller size needs less internet. When you change it on a live screen, the video goes on at the same time; the picture can stop for a moment.',
+  ytCaptions: 'Captions (CC)',
+  ytCaptionsOff: 'Off',
+  ytCaptionsNone: 'no captions',
+  ytCaptionsHint: 'The captions show on the screens, over the video at the bottom. "Auto-translated" is YouTube\'s own translation.',
+  ytCaptionKind: { sub: '', auto: ' (auto-generated)', translated: ' (auto-translated)' },
+  ytOptionsLoading: 'looking up sizes and captions…',
+  ytOptionsError: (message: string) => `Could not read the sizes and captions: ${message}`,
+  ytPreparing: 'loading…',
   cacheStates: (item: ServiceItem): string => {
     const pct = Math.round((item.cacheProgress ?? 0) * 100)
     if (item.cache === 'downloading' && item.youtube?.mode === 'stream') return 'checking the link…'
@@ -1100,6 +1119,24 @@ const es: typeof en = {
   slideVideoCount: (n: number) => (n === 1 ? '1 video' : `${n} videos`),
   slideVideoBadge: 'Video',
   slideVideoHint: 'Esta diapositiva tiene un video. Se reproduce en las pantallas cuando se muestra la diapositiva, en su lugar en la diapositiva.',
+  slideVideoLabel: 'Video en esta diapositiva',
+  slideVideoSource: {
+    embedded: 'Un archivo de video dentro de la presentación.',
+    linked: 'Un archivo de video enlazado desde la presentación.',
+    youtube: 'Un video de YouTube (se reproduce desde internet).'
+  },
+  slideVideoControlsHint: 'Cuando esta diapositiva está en vivo, los controles del video (reproducir, pausa, −10 s, +10 s, tiempo, volumen) están en la barra En vivo de abajo.',
+  langCode: 'es',
+  ytViewQuality: 'Calidad',
+  ytQualityHint: 'El tamaño más grande de la imagen. Un tamaño más pequeño necesita menos internet. Si lo cambias en una pantalla en vivo, el video sigue en el mismo tiempo; la imagen puede pararse un momento.',
+  ytCaptions: 'Subtítulos (CC)',
+  ytCaptionsOff: 'Desactivados',
+  ytCaptionsNone: 'sin subtítulos',
+  ytCaptionsHint: 'Los subtítulos se muestran en las pantallas, sobre el video abajo. "Traducción automática" es la traducción de YouTube.',
+  ytCaptionKind: { sub: '', auto: ' (generados automáticamente)', translated: ' (traducción automática)' },
+  ytOptionsLoading: 'buscando calidades y subtítulos…',
+  ytOptionsError: (message: string) => `No se pudieron leer las calidades y subtítulos: ${message}`,
+  ytPreparing: 'cargando…',
   cacheStates: (item: ServiceItem): string => {
     const pct = Math.round((item.cacheProgress ?? 0) * 100)
     if (item.cache === 'downloading' && item.youtube?.mode === 'stream') return 'revisando el enlace…'

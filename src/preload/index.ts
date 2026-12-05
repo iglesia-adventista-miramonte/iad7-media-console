@@ -113,6 +113,8 @@ const api: MediaConsoleApi = {
   onYoutubeSetup: (cb) => listen<number | null>('youtube:setup', cb),
   youtubeChoices: () => invoke('youtube:choices'),
   youtubePickFolder: (current) => invoke('youtube:pickFolder', current),
+  youtubeOptions: (link) => invoke('youtube:options', link),
+  youtubePrepare: (link, height, captions) => invoke('youtube:prepare', link, height, captions),
   addYoutube: (request) => invoke('youtube:add', request),
 
   // Shared folder

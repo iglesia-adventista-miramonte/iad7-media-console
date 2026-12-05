@@ -68,6 +68,7 @@ import { loadSettings, saveSettings } from './settings'
 import * as textStyles from './textStyles'
 import { connectUpdater, installUpdateNow, updateStatus } from './updater'
 import * as youtube from './youtube'
+import { loadCaptions } from './captions'
 import {
   closeTestWindows,
   onTestWindowsChanged,
@@ -348,6 +349,22 @@ function registerIpc(): void {
   )
 
   // ---- YouTube download ----
+  ipcMain.handle('youtube:options', async (_e, link: string) => {
+    try {
+      return { options: await youtube.streamOptions(link) }
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+  ipcMain.handle('youtube:prepare', async (_e, link: string, height: number, captions?: string | null) => {
+    try {
+      await youtube.streamInfo(link, height)
+      if (captions) await loadCaptions(link, captions)
+      return {}
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) }
+    }
+  })
   ipcMain.handle('youtube:lookup', async (_e, url: string) => {
     try {
       const info = await youtube.lookup(url, (fraction) => controlWindow?.webContents.send('youtube:setup', fraction))

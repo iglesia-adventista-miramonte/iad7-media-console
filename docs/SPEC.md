@@ -455,7 +455,12 @@ See `docs/design/Preview-*.dc.html`.
   slide stays. The live row then has the video controls (play/pause, −10 s,
   +10 s, time bar, volume), and the sound follows the usual rules (one output
   plays it, sound device, vMix copy, auto duck). The thumbnails mark slides
-  with a video ("▶ Video"), and the info line counts them. A video that
+  with a video ("▶ Video"), and the info line counts them. When the preview
+  shows a slide with a video, a "Video on this slide" part says where the
+  video comes from, has a button to play it in the preview (no sound), and
+  for YouTube has the picture size and captions (section 13, "Picture size
+  and captions"), chosen per slide. It also says that the video controls are
+  in the live bar when the slide is live. A video that
   cannot be read is left out, and the slide shows its still picture. Not
   supported: more than one video on a slide, videos inside a group of shapes
   (placed at the group's place), sound-only files on slides, and animations.
@@ -750,3 +755,37 @@ Both are in the **Add** menu of the playlist.
     than 0.08 s: the sound plays 3 % faster or slower until it is less than
     0.02 s apart. (Measured: about 0.05 s apart after the first seconds.)
     The other outputs and the small copies load only the picture.
+
+**Picture size and captions** (YouTube items that play from the internet, and
+YouTube videos in PowerPoint)
+- In the preview, and smaller in the live bar while the video is live:
+  - **Quality**: the largest picture size, from the sizes the video has. A
+    YouTube item starts at the size chosen in the dialog; a video in
+    PowerPoint at 1080. A smaller size needs less internet.
+  - **Captions (CC)**: off (the default), or one of the video's caption
+    tracks: the ones the channel wrote (every language), the ones YouTube
+    made from the speech ("auto-generated", in the spoken language), and
+    YouTube's own translation of those into Spanish and English ("auto-
+    translated"), when there are no written captions in that language.
+    Language names show in the app's language.
+- The choice is saved with the item (`ItemSettings.youtube`, and
+  `ItemSettings.slideYoutube` per page for PowerPoint) and goes to the live
+  screens at once. Before it is saved, the app gets the new addresses and the
+  captions ready ("loading…"), so the change on the screens is quick. A new
+  picture size goes on at the same time in the video; the picture can stop
+  for a moment.
+- The captions show on every screen that shows the video (and in the preview
+  and the small copies), over the video at the bottom, white text on a dark
+  box, like on YouTube. Their size follows the size of the video (4.4 % of
+  its height), so a small video on a slide has small captions.
+- How:
+  - yt-dlp's answer (`-J`) has the sizes (`formats`) and the caption tracks
+    (`subtitles`, `automatic_captions`), so no other call is needed. The
+    pages ask with `youtubeOptions(link)`.
+  - The pages load `media://youtube/captions?track=…&link=…` (JSON). The main
+    process gets the WebVTT file from YouTube once, reads it into captions
+    (`src/main/captions.ts`), and saves them in the media cache. For the
+    auto-generated captions, the very short captions YouTube adds between
+    lines are left out, so the two lines move up like on YouTube.
+  - The app shows the captions itself, not the player's own captions, so they
+    look the same on every screen.

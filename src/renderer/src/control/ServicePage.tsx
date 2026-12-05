@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AudioState, ContentLayer, GroupView, ServiceItem, ServiceState, TextLayer } from '../../../shared/types'
 import { formatTime, strings } from '../strings'
+import { YoutubeViewControls } from './YoutubeViewControls'
+import { defaultYoutubeHeight } from '../../../shared/youtube'
 import { useNow } from '../view/clock'
 import { warnIfLive } from './liveBlock'
 import { useAudioState } from './AudioTab'
@@ -432,6 +434,7 @@ function LiveContentRow({ state, content, groups }: { state: ServiceState; conte
   // PowerPoint: the slide shown now has a video. It has the same controls as a video item.
   const slideVideo = content.type === 'slides' ? content.pageVideos?.find((v) => v.page === (content.page ?? 0)) : undefined
   const duration = playback?.duration || (slideVideo ? 0 : item?.duration) || 0
+  const youtubeLink = slideVideo ? (slideVideo.source === 'youtube' ? slideVideo.link : undefined) : content.youtubeLink
 
   return (
     <div className="live-now">
@@ -468,6 +471,22 @@ function LiveContentRow({ state, content, groups }: { state: ServiceState; conte
             <VolumeControl
               value={item.settings.volume ?? 1}
               onChange={(v) => void api.updateItem(item.id, { settings: { volume: v } })}
+            />
+          )}
+          {/* YouTube: picture size and captions, also while it plays (SPEC 13). */}
+          {item && youtubeLink && (
+            <YoutubeViewControls
+              compact
+              link={youtubeLink}
+              view={slideVideo ? item.settings.slideYoutube?.[String(content.page ?? 0)] : item.settings.youtube}
+              defaultHeight={slideVideo ? defaultYoutubeHeight : (item.youtube?.height ?? defaultYoutubeHeight)}
+              onChange={(view) =>
+                void api.updateItem(item.id, {
+                  settings: slideVideo
+                    ? { slideYoutube: { ...item.settings.slideYoutube, [String(content.page ?? 0)]: view } }
+                    : { youtube: view }
+                })
+              }
             />
           )}
         </div>

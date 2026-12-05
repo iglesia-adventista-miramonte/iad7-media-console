@@ -836,6 +836,7 @@ function goLiveIn(groupIds: string[], itemId: string, page = 0): void {
         title: item.title,
         url: item.url ?? '',
         ...(item.audioUrl ? { audioUrl: item.audioUrl } : {}),
+        ...(item.youtube?.mode === 'stream' ? { youtubeLink: item.youtube.url } : {}),
         settings: item.settings,
         take: t,
         playing: true,

@@ -10,6 +10,8 @@ import { useHymnalState } from './hooks'
 import { hymnKey, HymnMusicOptions, playableAudio, SlideTime } from './HymnalView'
 import { MediaButton } from './MediaIcons'
 import { useWaveform, WaveNote, WaveTrack } from './Waveform'
+import { YoutubeViewControls } from './YoutubeViewControls'
+import { defaultYoutubeHeight } from '../../../shared/youtube'
 
 const api = window.mediaConsole
 
@@ -95,6 +97,8 @@ function ItemPreview({ state, item }: { state: ServiceState; item: ServiceItem }
         itemId: item.id,
         type: item.type,
         url: item.url!,
+        ...(item.audioUrl ? { audioUrl: item.audioUrl } : {}),
+        ...(item.youtube?.mode === 'stream' ? { youtubeLink: item.youtube.url } : {}),
         settings: item.settings,
         take: -1,
         playing,
@@ -170,7 +174,29 @@ function ItemPreview({ state, item }: { state: ServiceState; item: ServiceItem }
       {item.type === 'image' && <ImageOptions item={item} set={set} />}
       {item.hymn && ready && <HymnOptions item={item} set={set} />}
       {item.type === 'slides' && ready && (
-        <SlidesOptions item={item} page={page} livePage={liveContent?.page} onPage={setPage} set={set} />
+        <SlidesOptions
+          item={item}
+          page={page}
+          livePage={liveContent?.page}
+          onPage={(p) => {
+            setPage(p)
+            setPlaying(false)
+          }}
+          playing={playing}
+          onPlay={() => setPlaying(!playing)}
+          set={set}
+        />
+      )}
+      {/* A YouTube item that plays from the internet: picture size and captions (SPEC 13). */}
+      {item.type === 'video' && ready && item.youtube?.mode === 'stream' && (
+        <div className="option yt-options">
+          <YoutubeViewControls
+            link={item.youtube.url}
+            view={item.settings.youtube}
+            defaultHeight={item.youtube.height}
+            onChange={(youtube) => set({ youtube })}
+          />
+        </div>
       )}
 
       <NotesAndStatus item={item} />
@@ -596,6 +622,9 @@ function SlidesOptions(props: {
   page: number
   livePage?: number
   onPage: (page: number) => void
+  /** The video on the page in the preview plays (without sound). */
+  playing: boolean
+  onPlay: () => void
   set: (s: Partial<ItemSettings>) => void
 }) {
   const { item, page, livePage, onPage, set } = props
@@ -641,6 +670,7 @@ function SlidesOptions(props: {
           </button>
         ))}
       </div>
+      <SlideVideoOptions item={item} page={page} playing={props.playing} onPlay={props.onPlay} set={set} />
       <div className="option-grid">
         <div className="option">
           <span className="label-inline">{strings.autoNextLabel}</span>
@@ -689,6 +719,42 @@ function SlidesOptions(props: {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * PowerPoint: the video on the page in the preview (SPEC 6, "Videos in
+ * PowerPoint"). Where it comes from, play it in the preview, and for YouTube
+ * the picture size and captions.
+ */
+function SlideVideoOptions(props: {
+  item: ServiceItem
+  page: number
+  playing: boolean
+  onPlay: () => void
+  set: (s: Partial<ItemSettings>) => void
+}) {
+  const { item, page, playing, onPlay, set } = props
+  const video = item.pageVideos?.find((v) => v.page === page)
+  if (!video) return null
+  const views = item.settings.slideYoutube ?? {}
+  return (
+    <div className="option slide-video-options">
+      <span className="label-inline">▶ {strings.slideVideoLabel}</span>
+      <div className="button-row tight">
+        <MediaButton icon={playing ? 'pause' : 'play'} label={playing ? strings.pause : strings.play} onClick={onPlay} />
+        <span className="small">{strings.slideVideoSource[video.source]}</span>
+      </div>
+      {video.source === 'youtube' && video.link && (
+        <YoutubeViewControls
+          link={video.link}
+          view={views[String(page)]}
+          defaultHeight={defaultYoutubeHeight}
+          onChange={(view) => set({ slideYoutube: { ...views, [String(page)]: view } })}
+        />
+      )}
+      <span className="dim small">{strings.slideVideoControlsHint}</span>
     </div>
   )
 }

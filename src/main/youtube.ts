@@ -6,7 +6,8 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import type { YoutubeInfo, YoutubeSource } from '../shared/types'
+import type { CaptionTrack, YoutubeInfo, YoutubeOptions, YoutubeSource } from '../shared/types'
+import { defaultYoutubeHeight, youtubeAddresses } from '../shared/youtube'
 import { mainStrings } from './strings'
 
 /**
@@ -434,8 +435,7 @@ function streamKey(link: string, height: number): string {
 
 /** The media:// addresses of the picture and the sound of a "stream" item. */
 export function streamAddresses(link: string, height: number): { video: string; audio: string } {
-  const query = `h=${height}&link=${encodeURIComponent(link)}`
-  return { video: `media://youtube/video?${query}`, audio: `media://youtube/audio?${query}` }
+  return youtubeAddresses(link, height)
 }
 
 /**
@@ -474,8 +474,10 @@ async function resolveStream(link: string, height: number): Promise<StreamInfo> 
   const data = JSON.parse(out) as {
     is_live?: boolean
     requested_formats?: StreamFormat[]
-  } & StreamFormat
+  } & StreamFormat &
+    LinkData
   if (data.is_live) throw new Error(mainStrings.ytLiveStream)
+  extras.set(link, linkExtras(data))
   const parts = data.requested_formats?.length ? data.requested_formats : [data]
   const video = parts.find((f) => f.vcodec && f.vcodec !== 'none')
   const audio = parts.find((f) => f !== video && f.acodec && f.acodec !== 'none') ?? null
@@ -491,6 +493,83 @@ async function resolveStream(link: string, height: number): Promise<StreamInfo> 
     audio: audio?.url ? toPart(audio, 'audio') : null,
     expires: Math.min(expireAt(video), audio?.url ? expireAt(audio) : Infinity)
   }
+}
+
+// ---- Picture sizes and captions (SPEC 13, "Picture size and captions") ----
+
+/** The parts of yt-dlp's answer about the sizes and the captions. */
+interface LinkData {
+  language?: string | null
+  formats?: { height?: number | null; vcodec?: string; protocol?: string }[]
+  subtitles?: Record<string, CaptionFile[]>
+  automatic_captions?: Record<string, CaptionFile[]>
+}
+
+interface CaptionFile {
+  ext?: string
+  url?: string
+  name?: string
+}
+
+interface LinkExtras {
+  options: YoutubeOptions
+  /** The address of each caption track at YouTube (WebVTT), by track id. */
+  captionUrls: Map<string, string>
+}
+
+/** By link, from the last time yt-dlp was asked about it. */
+const extras = new Map<string, LinkExtras>()
+
+/** The languages YouTube's own translation is offered in, when the video has no captions written in them. */
+const translateTo = ['es', 'en']
+
+function linkExtras(data: LinkData): LinkExtras {
+  // Only sizes that the player can load (plain https files, see resolveStream).
+  const heights = [
+    ...new Set(
+      (data.formats ?? [])
+        .filter((f) => f.height && f.vcodec && f.vcodec !== 'none' && f.protocol === 'https')
+        .map((f) => f.height!)
+    )
+  ].sort((a, b) => b - a)
+  const captions: CaptionTrack[] = []
+  const captionUrls = new Map<string, string>()
+  const add = (kind: CaptionTrack['kind'], key: string, lang: string, files: CaptionFile[] | undefined) => {
+    const vtt = files?.find((f) => f.ext === 'vtt' && f.url)
+    if (!vtt?.url) return
+    const id = `${kind}:${key}`
+    captions.push({ id, lang, kind, ...(vtt.name ? { name: vtt.name } : {}) })
+    captionUrls.set(id, vtt.url)
+  }
+  // Written by the channel: every language.
+  const subtitles = data.subtitles ?? {}
+  for (const key of Object.keys(subtitles)) if (key !== 'live_chat') add('sub', key, key, subtitles[key])
+  // Made by YouTube from the speech: the language spoken ("en-orig"), and translations of it.
+  const auto = data.automatic_captions ?? {}
+  const origKey = Object.keys(auto).find((k) => k.endsWith('-orig')) ?? (data.language && auto[data.language] ? data.language : undefined)
+  const spoken = origKey?.replace(/-orig$/, '') ?? data.language ?? ''
+  if (origKey) add('auto', origKey, spoken, auto[origKey])
+  const base = (code: string) => code.split('-')[0].toLowerCase()
+  for (const lang of translateTo) {
+    if (base(spoken) === lang) continue
+    if (captions.some((c) => c.kind === 'sub' && base(c.lang) === lang)) continue
+    if (auto[lang]) add('translated', lang, lang, auto[lang])
+  }
+  return { options: { heights, captions }, captionUrls }
+}
+
+/** The picture sizes and caption tracks of a link (asks yt-dlp the first time). */
+export async function streamOptions(link: string): Promise<YoutubeOptions> {
+  if (!extras.has(link)) await streamInfo(link, defaultYoutubeHeight)
+  return extras.get(link)?.options ?? { heights: [], captions: [] }
+}
+
+/** The address at YouTube of a caption track. `fresh`: ask yt-dlp again (the address stopped working). */
+export async function captionSource(link: string, track: string, fresh = false): Promise<string> {
+  if (fresh || !extras.has(link)) await streamInfo(link, defaultYoutubeHeight, fresh)
+  const url = extras.get(link)?.captionUrls.get(track)
+  if (!url) throw new Error(mainStrings.ytNoCaptions)
+  return url
 }
 
 interface StreamFormat {

@@ -169,6 +169,43 @@ export interface YoutubeSource {
   folder: string
 }
 
+/**
+ * What the operator chose for one YouTube video that plays from the internet
+ * (SPEC 13, "Picture size and captions"). Missing = the default.
+ */
+export interface YoutubeView {
+  /** Largest picture height, for example 720. */
+  height?: number
+  /** The caption track shown (`CaptionTrack.id`), or null/missing for no captions. */
+  captions?: string | null
+}
+
+/** One caption track of a YouTube video. */
+export interface CaptionTrack {
+  /** "<kind>:<YouTube language key>", for example "sub:es" or "auto:en-orig". */
+  id: string
+  /** Language code, for example "es" or "en-US". */
+  lang: string
+  /** Written by the channel, made by YouTube from the speech, or made by YouTube and translated. */
+  kind: 'sub' | 'auto' | 'translated'
+  /** The name YouTube gives the track, when it has one. */
+  name?: string
+}
+
+/** What can be chosen for a YouTube video: the picture sizes and the caption tracks. */
+export interface YoutubeOptions {
+  /** Picture heights, largest first. */
+  heights: number[]
+  captions: CaptionTrack[]
+}
+
+/** One caption on the screen: from `start` to `end` (seconds in the video). */
+export interface Caption {
+  start: number
+  end: number
+  text: string
+}
+
 /** What the YouTube dialog asks for. */
 export interface YoutubeRequest extends YoutubeSource {
   title: string
@@ -687,6 +724,11 @@ export interface ItemSettings {
   // Hymn
   /** The slides follow the music (when the hymnal has the slide times). Default on. */
   hymnSync?: boolean
+  // YouTube (SPEC 13, "Picture size and captions")
+  /** A YouTube item that plays from the internet: the picture size and captions. */
+  youtube?: YoutubeView
+  /** PowerPoint: the same for the YouTube video on a page (key: the page number, 0 = first). */
+  slideYoutube?: Record<string, YoutubeView>
 }
 
 // ---- Bible ----
@@ -895,6 +937,8 @@ export interface ContentLayer {
   url: string
   /** A YouTube "stream" video: its sound, which plays next to the picture (SPEC 13). */
   audioUrl?: string
+  /** A YouTube "stream" video: the link of the video page (for the picture size and captions). */
+  youtubeLink?: string
   settings: ItemSettings
   /** Slides: the page shown now (0 = first) and the pictures of all pages. */
   page?: number
@@ -1236,6 +1280,10 @@ export interface MediaConsoleApi {
   youtubeChoices(): Promise<YoutubeChoices>
   /** Show a folder dialog. Returns the chosen folder, or null. */
   youtubePickFolder(current: string): Promise<string | null>
+  /** A YouTube video that plays from the internet: the picture sizes and caption tracks it has. */
+  youtubeOptions(link: string): Promise<{ options?: YoutubeOptions; error?: string }>
+  /** Get the addresses of a picture size ready, so changing to it on a live screen is quick. */
+  youtubePrepare(link: string, height: number, captions?: string | null): Promise<{ error?: string }>
   /** Add the item to the order and start the download. Returns its id. */
   addYoutube(request: YoutubeRequest): Promise<string>
 

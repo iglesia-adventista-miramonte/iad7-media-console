@@ -4,6 +4,7 @@ import { extname, relative, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { cacheDir } from './cache'
 import { hymnalFile } from './hymnal'
+import { serveCaptions } from './captions'
 import { serveStream } from './youtube'
 
 const mimeTypes: Record<string, string> = {
@@ -88,10 +89,14 @@ export function registerMediaScheme(): void {
  * supported, so the video player can jump to any time.
  * media://youtube/video?… and media://youtube/audio?… are a YouTube video
  * played without a download (SPEC 13): the bytes come from YouTube.
+ * media://youtube/captions?… are its captions, as JSON (`captions.ts`).
  */
 export function handleMediaScheme(): void {
   protocol.handle('media', (request) => {
-    if (new URL(request.url).hostname === 'youtube') return serveStream(request, cors)
+    const address = new URL(request.url)
+    if (address.hostname === 'youtube') {
+      return address.pathname === '/captions' ? serveCaptions(request, cors) : serveStream(request, cors)
+    }
     const file = mediaFile(request.url)
     if (!file) return new Response('Not found', { status: 404 })
     const size = statSync(file).size
