@@ -1,5 +1,9 @@
 # Changes
 
+## 2.4.0 – 2026-12-04
+
+- New in "YouTube video…": "Play from YouTube (no download)". Paste the link, choose the picture size, and click Add. The video plays from YouTube during the service, without ads and without the YouTube buttons, title or "More videos". Volume, fades, start and end points, the time bar, the sound device and the sound copy for vMix work like for a downloaded video. Nothing is saved on the computer, so it needs internet the whole time: if the internet is slow or stops, the video waits or stops. For an important video, download it instead. The row shows "· YouTube"; if the link does not work (no internet, a private video), the row says "YouTube problem" and the preview has "Try again".
+
 ## 2.3.0 – 2026-11-28
 
 - New corner clock: a small clock with the time now, in a corner of one screen, for the person in front who can see only that screen. It stays above everything, also above a PowerPoint or a browser after "Hide screens". Set it up on the Setup tab under "Corner clock": the screen, the corner, the size, seconds, and a dark box behind the numbers. The Stage drawer has a quick on/off. While it shows, the preview of that screen in the Screens column shows it too, and the screen has a "Clock" tag.
