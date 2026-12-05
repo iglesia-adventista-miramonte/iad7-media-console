@@ -1,5 +1,10 @@
 # Changes
 
+## 2.4.1 – 2026-12-05
+
+- PowerPoint videos now play. A video that is inside the .pptx, a video file that the presentation links to, and a YouTube video added with "Online Video" in PowerPoint all play on the screens when their slide shows, at the same place and size as in PowerPoint. The video starts by itself and keeps its last picture at the end. The Live panel then has play/pause, −10 s, +10 s, the time bar and the volume, like a normal video. In the preview, slides with a video have a "▶ Video" mark. Videos in a format the screens cannot play (for example .wmv) are converted once. A YouTube video needs internet.
+- Videos that do not play are fixed by themselves. When a video is added, the app plays it for a moment, without sound, to check it ("checking that it plays…"). Only if the picture or the sound does not play on this computer (for example an iPhone video in HEVC, or Dolby sound), the app makes a playable copy once ("making a playable copy 40%"). The original file does not change. The preview says what did not play and why. A damaged file shows the reason as its error. If a video does not play on a live screen, the Live panel shows the reason.
+
 ## 2.4.0 – 2026-12-04
 
 - New in "YouTube video…": "Play from YouTube (no download)". Paste the link, choose the picture size, and click Add. The video plays from YouTube during the service, without ads and without the YouTube buttons, title or "More videos". Volume, fades, start and end points, the time bar, the sound device and the sound copy for vMix work like for a downloaded video. Nothing is saved on the computer, so it needs internet the whole time: if the internet is slow or stops, the video waits or stops. For an important video, download it instead. The row shows "· YouTube"; if the link does not work (no internet, a private video), the row says "YouTube problem" and the preview has "Try again".
