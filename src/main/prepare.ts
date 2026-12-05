@@ -4,7 +4,7 @@ import { readTextFile } from './fileText'
 import { renderPdfPages } from './pdfPages'
 import { ensurePlayable } from './playCheck'
 import { convertToPdf } from './pptx'
-import { slideVideos } from './slideVideos'
+import { slideShow } from './slideVideos'
 
 /**
  * Make a file ready to show: copy it to the local cache, then (by type)
@@ -19,6 +19,8 @@ export interface Prepared {
   pageUrls?: string[]
   pageTexts?: string[]
   pageVideos?: PageVideo[]
+  pageTimings?: (number | null)[]
+  showLoops?: boolean
   stanzas?: string[]
   playFix?: PlayFix
 }
@@ -56,14 +58,16 @@ export async function prepareFile(
     // PowerPoint: the PDF has only still pictures of the videos; get the videos too.
     const isPptx = /\.(pptx|ppsx|pptm|ppsm)$/i.test(cached)
     if (isPptx) onState('converting')
-    const pageVideos = isPptx ? await slideVideos(cached, path, pages.pageUrls.length) : []
+    const show = isPptx ? await slideShow(cached, path, pages.pageUrls.length) : null
     return {
       localCopyPath: cached,
       url: pages.pageUrls[0],
       pageUrls: pages.pageUrls,
       pageTexts: pages.texts,
-      // Also when there are none now, so videos from an older version of the file do not stay.
-      pageVideos: pageVideos.length ? pageVideos : undefined
+      // Also when there are none now, so videos or times from an older version of the file do not stay.
+      pageVideos: show?.pageVideos.length ? show.pageVideos : undefined,
+      pageTimings: show?.pageTimings.length ? show.pageTimings : undefined,
+      showLoops: show?.pageTimings.length ? show.loops : undefined
     }
   }
   if (type === 'video') {

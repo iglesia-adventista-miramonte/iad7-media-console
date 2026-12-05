@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AudioState, ContentLayer, GroupView, ServiceItem, ServiceState, TextLayer } from '../../../shared/types'
 import { formatTime, strings } from '../strings'
+import { useNow } from '../view/clock'
 import { warnIfLive } from './liveBlock'
 import { useAudioState } from './AudioTab'
 import { useScreensState, useServiceState } from './hooks'
@@ -442,6 +443,7 @@ function LiveContentRow({ state, content, groups }: { state: ServiceState; conte
       {content.type === 'slides' && (
         <>
           <NextSlideIn itemId={content.itemId} />
+          {content.nextPageAt && <NextPageIn at={content.nextPageAt} />}
           <span className="mono">
             {(content.page ?? 0) + 1}/{content.pageUrls?.length ?? 1}
           </span>
@@ -513,6 +515,17 @@ function LiveAudioRow({ state, item }: { state: ServiceState; item: NonNullable<
       </div>
       <StopButton title={strings.stopAudioHint} onClick={() => void api.stopItemAudio()} />
     </div>
+  )
+}
+
+/** PowerPoint slide timings: the seconds until the next page shows by itself. */
+function NextPageIn({ at }: { at: number }) {
+  const now = useNow(250)
+  const seconds = Math.max(0, Math.ceil((at - now) / 1000))
+  return (
+    <span className="mono next-slide-in" title={strings.hymnNextSlideHint}>
+      {strings.hymnNextSlideIn(seconds)}
+    </span>
   )
 }
 

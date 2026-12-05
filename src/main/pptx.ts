@@ -107,8 +107,17 @@ export async function convertToPdf(cachedPath: string, customSoffice?: string): 
   return convertWithLibreOffice(soffice, cachedPath, outDir, pdfPath)
 }
 
-function convertWithLibreOffice(soffice: string, cachedPath: string, outDir: string, pdfPath: string): Promise<string> {
+/** LibreOffice runs one file at a time: two runs with the same profile fail. */
+let libreOfficeQueue: Promise<unknown> = Promise.resolve()
 
+function convertWithLibreOffice(soffice: string, cachedPath: string, outDir: string, pdfPath: string): Promise<string> {
+  const run = () => runLibreOffice(soffice, cachedPath, outDir, pdfPath)
+  const job = libreOfficeQueue.then(run, run)
+  libreOfficeQueue = job.catch(() => undefined)
+  return job
+}
+
+function runLibreOffice(soffice: string, cachedPath: string, outDir: string, pdfPath: string): Promise<string> {
   // A separate LibreOffice profile, so the conversion works even when
   // someone has LibreOffice open on this computer.
   const profile = join(app.getPath('userData'), 'libreoffice-profile')

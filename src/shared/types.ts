@@ -646,6 +646,8 @@ export interface ItemSettings {
   autoAdvance?: number | null
   /** After the last page, start again at the first page. */
   loop?: boolean
+  /** PowerPoint: change the pages at the times saved in the presentation. Missing = on. */
+  slideTimings?: boolean
   // Bible (SPEC section 6)
   /** Verses on one screen. 0 = as many as fit. */
   versesPerScreen?: number
@@ -792,6 +794,13 @@ export interface ServiceItem {
   pageTexts?: string[]
   /** PowerPoint: the videos on the slides (SPEC 6, "Videos in PowerPoint"). */
   pageVideos?: PageVideo[]
+  /**
+   * PowerPoint: seconds until the next page, per page (null = waits for a
+   * click), from Transitions › "After" (SPEC 6, "Slide timings").
+   */
+  pageTimings?: (number | null)[]
+  /** PowerPoint with slide timings: the show loops ("Loop continuously until Esc"). */
+  showLoops?: boolean
   /** Bible: the passage. */
   bible?: BibleRef
   /** Song (.txt): the stanzas, one per screen. */
@@ -892,6 +901,8 @@ export interface ContentLayer {
   pageUrls?: string[]
   /** Slides: the videos on the pages; the one on the page shown now plays. */
   pageVideos?: PageVideo[]
+  /** PowerPoint slide timings: when the next page shows by itself (ms since 1970). */
+  nextPageAt?: number
   /**
    * Changes every time something goes live. Groups that got the same item in
    * one "Go live" share the take, so their video is the same playback.

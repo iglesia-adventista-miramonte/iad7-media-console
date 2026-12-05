@@ -459,6 +459,33 @@ See `docs/design/Preview-*.dc.html`.
   cannot be read is left out, and the slide shows its still picture. Not
   supported: more than one video on a slide, videos inside a group of shapes
   (placed at the group's place), sound-only files on slides, and animations.
+- **Slide timings in PowerPoint.** A .pptx can change slides by itself
+  ("After" time on a slide transition, `advTm`), and a slide show can be set
+  to loop ("Loop continuously until Esc", `presProps.xml`). The PDF does not
+  keep these, so the app reads them from the .pptx (`src/main/slideVideos.ts`,
+  `slideShow()`), together with the videos:
+  - Each page gets the time of its slide, or no time.
+  - When the item is live, a page with a time goes to the next page by itself
+    after that time; a page with no time waits for the operator (the same as
+    "on click" in PowerPoint). The live row shows the countdown.
+  - On the last page: if the show loops, it goes back to page 1; if not, it
+    stays.
+  - Changing the page by hand starts the time of the new page.
+  - The thumbnails show each page's time ("⏱ 5 s"). The option "Change pages
+    with the presentation's timings" is on by default and can be turned off
+    for one item. The item's own "Next page every N s" replaces the
+    presentation's timings while it is on.
+  - Not kept: animations and transition effects inside a slide, and the
+    "after" time of an animation (only the slide's own time).
+  Why still a PDF: the pictures work in every part of the app (preview,
+  thumbnails, platform screen, remote control, Bible text and logo over the
+  slides) and do not need PowerPoint on the computer. The other ways were
+  looked at: pictures straight from PowerPoint (same result, needs
+  PowerPoint), a video made by PowerPoint (keeps animations, but takes minutes
+  per file), and running the PowerPoint slide show itself on the projector
+  (keeps everything, but it is outside the app's windows, so no preview,
+  no text over it, and only on Windows with PowerPoint). The last one is an
+  open question (section 10).
 - **Window capture:** the live window, "Change window…", and "Cut off edges"
   (top, bottom, left, right, in % of the window). See section 13.
 
@@ -535,6 +562,10 @@ See `docs/design/Preview-*.dc.html`.
 - NDI output to vMix (each output screen as its own NDI source, with sound),
   instead of the vMix desktop capture? Needs a native NDI module and the NDI
   runtime on the church PC. Not started.
+- A "Play in PowerPoint" mode for .pptx items that need animations: the app
+  starts the PowerPoint slide show on the projector screen (Windows, through
+  PowerPoint itself) and the operator's next/previous controls drive it.
+  Text, logo and the preview would not show over it. Not started.
 
 ## 11. Remote control (local network)
 

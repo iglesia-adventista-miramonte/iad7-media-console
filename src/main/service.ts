@@ -56,6 +56,8 @@ let take = 0
 let seekId = 0
 /** Timers for images with "next item after N s", by take. */
 const autoNextTimers = new Map<number, NodeJS.Timeout>()
+/** PowerPoint slide timings: the timer of the page shown now, by take. */
+const pageTimers = new Map<number, NodeJS.Timeout>()
 
 /**
  * The audio layer: an audio item from the order that plays now (one for all groups).
@@ -124,6 +126,55 @@ function pageChanged(c: ContentLayer): void {
   c.seekTo = undefined
   c.seekId = undefined
   playback.delete(c.take)
+}
+
+/**
+ * PowerPoint slide timings are used for this item (SPEC 6, "Slide timings"):
+ * it has times, the operator did not turn them off, and did not choose
+ * "Next page every N s" (that one wins). Hymns follow their music instead.
+ */
+function slideTimingsOn(item: ServiceItem): boolean {
+  return (
+    item.type === 'slides' &&
+    !item.hymn &&
+    !!item.pageTimings?.some((t) => t !== null) &&
+    item.settings.slideTimings !== false &&
+    !item.settings.autoAdvance
+  )
+}
+
+/** After the last page: start again (the operator's "Repeat", or a PowerPoint show that loops). */
+function slidesLoop(item: ServiceItem): boolean {
+  return !!item.settings.loop || (slideTimingsOn(item) && !!item.showLoops)
+}
+
+/** Start the timer of the page that one take shows now (or stop it when that page has no time). */
+function schedulePageTimer(t: number): void {
+  const old = pageTimers.get(t)
+  if (old) clearTimeout(old)
+  pageTimers.delete(t)
+  const groupIds = groupsWithTake(t)
+  const content = groupIds.length ? live.get(groupIds[0])!.content : null
+  const item = content && findItem(content.itemId)
+  if (!content || !item || !slideTimingsOn(item)) {
+    for (const id of groupIds) live.get(id)!.content!.nextPageAt = undefined
+    return
+  }
+  const page = content.page ?? 0
+  const seconds = item.pageTimings?.[page] ?? null
+  const count = item.pageUrls?.length ?? 1
+  // No time on this page, or the last page of a show that does not loop: wait (as PowerPoint does).
+  const waits = seconds === null || (page >= count - 1 && !slidesLoop(item))
+  const at = waits ? undefined : Date.now() + seconds * 1000
+  for (const id of groupIds) live.get(id)!.content!.nextPageAt = at
+  if (waits) return
+  pageTimers.set(
+    t,
+    setTimeout(() => {
+      pageTimers.delete(t)
+      stepTake(t, 1, 'idle')
+    }, seconds * 1000)
+  )
 }
 
 export function connectService(options: {
@@ -618,6 +669,11 @@ export function updateItem(
     item.settings = { ...item.settings, ...change.settings }
     // Groups that show the item use the new settings at once.
     for (const g of live.values()) if (g.content?.itemId === itemId) g.content.settings = item.settings
+    // PowerPoint slide timings turned on or off while the slides are live: start or stop the timer now.
+    if (item.type === 'slides') {
+      const takes = new Set([...live.values()].filter((g) => g.content?.itemId === itemId).map((g) => g.content!.take))
+      for (const t of takes) schedulePageTimer(t)
+    }
     // Bible text: make the screens again with the new settings, at the same verse.
     for (const g of live.values()) {
       if (g.text?.itemId !== itemId) continue
@@ -688,6 +744,11 @@ function updateStatuses(before: Set<string>, markDone: boolean): void {
     if (takes.has(t)) continue
     clearTimeout(timer)
     autoNextTimers.delete(t)
+  }
+  for (const [t, timer] of pageTimers) {
+    if (takes.has(t)) continue
+    clearTimeout(timer)
+    pageTimers.delete(t)
   }
 }
 
@@ -792,6 +853,7 @@ function goLiveIn(groupIds: string[], itemId: string, page = 0): void {
   if (item.type === 'slides' && item.settings.autoAdvance) {
     autoNextTimers.set(t, setInterval(() => stepTake(t, 1), item.settings.autoAdvance * 1000))
   }
+  if (item.type === 'slides') schedulePageTimer(t)
   changed()
 }
 
@@ -816,7 +878,7 @@ function stepTake(t: number, delta: number, atEnd: 'next' | 'idle' = 'next'): vo
     // A key press after the last slide of a hymn does nothing: the last slide
     // stays while the people sing. Esc or the next item takes it off.
     if (item.hymn && !item.settings.loop && atEnd === 'idle') return
-    if (!item.settings.loop) return atEnd === 'next' ? advanceFrom(t) : clearGroups(groupIds, true, 'content')
+    if (!slidesLoop(item)) return atEnd === 'next' ? advanceFrom(t) : clearGroups(groupIds, true, 'content')
     page = 0
   }
   page = Math.max(0, page)
@@ -825,6 +887,7 @@ function stepTake(t: number, delta: number, atEnd: 'next' | 'idle' = 'next'): vo
     if (c.page !== page) pageChanged(c)
     c.page = page
   }
+  schedulePageTimer(t)
   if (item.hymn) hymnPageByHand(item, page)
   changed({ save: false })
 }
@@ -861,6 +924,7 @@ export function showPage(itemId: string, page: number): void {
     if (c.page !== to) pageChanged(c)
     c.page = to
   }
+  for (const t of new Set(ids.map((id) => live.get(id)!.content!.take))) schedulePageTimer(t)
   // A hymn with music: the music jumps to the start of this slide.
   if (item.hymn && audioLayer?.hymn && audioLayer.itemId === item.id) seekHymnTo(item, clampPage(item, page))
   changed({ save: false })
@@ -1021,6 +1085,8 @@ function clearAllLive(): void {
   playback.clear()
   for (const timer of autoNextTimers.values()) clearTimeout(timer)
   autoNextTimers.clear()
+  for (const timer of pageTimers.values()) clearTimeout(timer)
+  pageTimers.clear()
 }
 
 /** Open another service (a new one, or a past one). */

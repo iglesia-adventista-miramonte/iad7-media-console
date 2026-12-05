@@ -84,11 +84,29 @@ export interface FoundVideo {
   where: { kind: 'embedded'; part: string } | { kind: 'linked'; target: string } | { kind: 'youtube'; link: string; start?: number }
 }
 
-/** Find the videos on the slides of a .pptx, in slide order (only the first video of each slide), and count the slides. */
-export async function findSlideVideos(pptxPath: string): Promise<{ videos: FoundVideo[]; slideCount: number }> {
+/** The "advance after" time of one slide (PowerPoint: Transitions › After). */
+export interface FoundTiming {
+  slide: number
+  shownSlide: number | null
+  /** Seconds, or null when the slide waits for a click. */
+  seconds: number | null
+}
+
+/**
+ * Read the slides of a .pptx: the videos, in slide order (only the first
+ * video of each slide), the "advance after" time of each slide, whether the
+ * show loops ("Loop continuously until Esc"), and the number of slides.
+ */
+export async function findSlideVideos(
+  pptxPath: string
+): Promise<{ videos: FoundVideo[]; slideCount: number; timings: FoundTiming[]; loops: boolean }> {
   const texts = await readZipTexts(
     pptxPath,
-    (n) => n === 'ppt/presentation.xml' || n === 'ppt/_rels/presentation.xml.rels' || /^ppt\/slides\/(_rels\/)?slide\d+\.xml(\.rels)?$/.test(n)
+    (n) =>
+      n === 'ppt/presentation.xml' ||
+      n === 'ppt/presProps.xml' ||
+      n === 'ppt/_rels/presentation.xml.rels' ||
+      /^ppt\/slides\/(_rels\/)?slide\d+\.xml(\.rels)?$/.test(n)
   )
   const presentation = texts.get('ppt/presentation.xml') ?? ''
   const size = presentation.match(/<p:sldSz\b[^>]*>/)?.[0]
@@ -105,11 +123,16 @@ export async function findSlideVideos(pptxPath: string): Promise<{ videos: Found
   }
 
   const found: FoundVideo[] = []
+  const timings: FoundTiming[] = []
   let shown = 0
   slideParts.forEach((part, slide) => {
     const xml = texts.get(part) ?? ''
     const hidden = /<p:sld\b[^>]*\bshow="(0|false)"/.test(xml)
     const shownSlide = hidden ? null : shown++
+    // <p:transition advTm="5000"> = go to the next slide after 5 s (the same
+    // transition can be written twice, for old and new PowerPoint: the first is enough).
+    const advance = xml.match(/<p:transition\b[^>]*\badvTm="(\d+)"/)?.[1]
+    timings.push({ slide, shownSlide, seconds: advance === undefined ? null : Number(advance) / 1000 })
     const rels = relationships(texts.get(part.replace(/slides\/(slide\d+\.xml)$/, 'slides/_rels/$1.rels')))
     for (const pic of xml.match(/<p:pic>[\s\S]*?<\/p:pic>/g) ?? []) {
       const embedId = pic.match(/<p14:media\b[^>]*\br:embed="([^"]+)"/)?.[1]
@@ -140,7 +163,8 @@ export async function findSlideVideos(pptxPath: string): Promise<{ videos: Found
       break // One video per slide.
     }
   })
-  return { videos: found, slideCount: slideParts.length }
+  const loops = /<p:showPr\b[^>]*\bloop="(1|true)"/.test(texts.get('ppt/presProps.xml') ?? '')
+  return { videos: found, slideCount: slideParts.length, timings, loops }
 }
 
 /** Convert a video that the screens cannot play to MP4 (H.264 and AAC). */
@@ -183,19 +207,44 @@ async function videoFile(video: FoundVideo, index: number, pptxCopy: string, ppt
  * its PDF: hidden slides are usually not in the PDF, but when the page count
  * matches all slides, all slides are counted.
  */
-export async function slideVideos(pptxCopy: string, pptxOriginal: string, pageCount: number): Promise<PageVideo[]> {
+/** What the app takes from the slides of a .pptx, besides the page pictures of its PDF. */
+export interface SlideShowInfo {
+  pageVideos: PageVideo[]
+  /** Seconds until the next page, per page (null = waits for a click). Empty when no slide has a time. */
+  pageTimings: (number | null)[]
+  /** The show loops ("Loop continuously until Esc"). */
+  loops: boolean
+}
+
+/**
+ * The videos and the slide timings of a .pptx, by page of its PDF.
+ * `pageCount` is the number of pages of the PDF: hidden slides are usually
+ * not in the PDF, but when the page count matches all slides, all slides are counted.
+ */
+export async function slideShow(pptxCopy: string, pptxOriginal: string, pageCount: number): Promise<SlideShowInfo> {
   let found: Awaited<ReturnType<typeof findSlideVideos>>
   try {
     found = await findSlideVideos(pptxCopy)
   } catch (err) {
-    console.warn('Could not read the videos of', pptxOriginal, err)
-    return []
+    console.warn('Could not read the slides of', pptxOriginal, err)
+    return { pageVideos: [], pageTimings: [], loops: false }
   }
   const allSlides = found.slideCount === pageCount
+  const pageOf = (s: { slide: number; shownSlide: number | null }) => {
+    const page = allSlides ? s.slide : s.shownSlide
+    return page === null || page >= pageCount ? null : page
+  }
+
+  const pageTimings: (number | null)[] = Array.from({ length: pageCount }, () => null)
+  for (const t of found.timings) {
+    const page = pageOf(t)
+    if (page !== null) pageTimings[page] = t.seconds
+  }
+
   const out: PageVideo[] = []
   for (const [i, video] of found.videos.entries()) {
-    const page = allSlides ? video.slide : video.shownSlide
-    if (page === null || page >= pageCount) continue
+    const page = pageOf(video)
+    if (page === null) continue
     const base = { page, rect: video.rect, slideAspect: video.slideAspect }
     try {
       if (video.where.kind === 'youtube') {
@@ -209,5 +258,9 @@ export async function slideVideos(pptxCopy: string, pptxOriginal: string, pageCo
       console.warn('Could not get a video of', pptxOriginal, err)
     }
   }
-  return out
+  return {
+    pageVideos: out,
+    pageTimings: pageTimings.some((t) => t !== null) ? pageTimings : [],
+    loops: found.loops
+  }
 }

@@ -354,6 +354,13 @@ const en = {
   slidesHelp: 'Click a page to preview it. Double-click: show it live. Arrow keys change the live page.',
   autoAdvanceEvery: 'Next page every',
   loopSlides: 'Loop (after the last page, start again)',
+  slideTimingsLabel: 'PowerPoint times',
+  slideTimingsUse: 'Change the pages at the times of the presentation',
+  slideTimingsHint:
+    'The presentation has slide times (PowerPoint: Transitions › After). The page changes by itself after that time. A slide without a time waits for Next. Next and the arrows still change the page at any time.',
+  slideTimingsOverridden: '"Next page every" is on, so it is used instead.',
+  slideTimingsLoops: 'The presentation loops: after the last page it starts again.',
+  slideTimeBadge: (seconds: number) => `${Math.round(seconds * 10) / 10} s`,
 
   // Bible panel
   bibleLabel: 'Bible',
@@ -1169,6 +1176,13 @@ const es: typeof en = {
   slidesHelp: 'Clic en una página para verla en la vista previa. Doble clic: mostrarla en vivo. Las flechas cambian la página en vivo.',
   autoAdvanceEvery: 'Página siguiente cada',
   loopSlides: 'Repetir (después de la última página, empezar otra vez)',
+  slideTimingsLabel: 'Tiempos de PowerPoint',
+  slideTimingsUse: 'Cambiar las páginas con los tiempos de la presentación',
+  slideTimingsHint:
+    'La presentación tiene tiempos de diapositiva (PowerPoint: Transiciones › Después de). La página cambia sola después de ese tiempo. Una diapositiva sin tiempo espera a Siguiente. Siguiente y las flechas cambian la página en cualquier momento.',
+  slideTimingsOverridden: '"Página siguiente cada" está activado, así que se usa ese.',
+  slideTimingsLoops: 'La presentación se repite: después de la última página empieza otra vez.',
+  slideTimeBadge: (seconds: number) => `${Math.round(seconds * 10) / 10} s`,
 
   // Bible panel
   bibleLabel: 'Biblia',

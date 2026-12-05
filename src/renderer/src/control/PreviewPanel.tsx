@@ -633,6 +633,11 @@ function SlidesOptions(props: {
               </span>
             )}
             {hymnTimes && <SlideTime times={hymnTimes} index={i} />}
+            {!hymnTimes && item.pageTimings?.[i] != null && (
+              <span className="thumb-time mono" title={strings.slideTimingsHint}>
+                ⏱ {strings.slideTimeBadge(item.pageTimings[i]!)}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -663,6 +668,26 @@ function SlidesOptions(props: {
             </label>
           </div>
         </div>
+        {/* PowerPoint: the times of Transitions › "After" (SPEC 6, "Slide timings"). */}
+        {!item.hymn && item.pageTimings?.some((t) => t !== null) && (
+          <div className="option">
+            <span className="label-inline">{strings.slideTimingsLabel}</span>
+            <label className="check" title={strings.slideTimingsHint}>
+              <input
+                type="checkbox"
+                checked={s.slideTimings !== false}
+                disabled={!!s.autoAdvance}
+                onChange={(e) => set({ slideTimings: e.target.checked })}
+              />
+              {strings.slideTimingsUse}
+            </label>
+            {s.autoAdvance ? (
+              <span className="dim small">{strings.slideTimingsOverridden}</span>
+            ) : (
+              s.slideTimings !== false && item.showLoops && <span className="dim small">{strings.slideTimingsLoops}</span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
