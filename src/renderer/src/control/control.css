@@ -365,6 +365,14 @@
   padding: 6px 8px;
   margin-bottom: 10px;
   border-bottom: 1px solid var(--border-panel);
+  /* The bar never grows wider than the column: the text buttons get
+     narrower first, so the Add button always stays inside the panel. */
+  overflow: hidden;
+}
+.order-toolbar .tool-btn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tool-btn {
   white-space: nowrap;
@@ -411,6 +419,7 @@
 .add-menu {
   position: relative;
   margin-left: auto;
+  flex: 0 0 auto;
 }
 .add-menu-caret {
   font-size: 10px;

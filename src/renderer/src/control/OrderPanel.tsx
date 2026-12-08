@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import type { ServiceItem, ServiceState } from '../../../shared/types'
 import { formatTime, strings } from '../strings'
-import { warnIfLive } from './liveBlock'
 import { CaptureDialog } from './CaptureItem'
 import { FolderBox } from './FolderBox'
 import { SharedSection } from './SharedSection'
@@ -46,15 +45,6 @@ export function OrderPanel(props: { state: ServiceState; selectedId: string | nu
       onDrop={onDrop}
     >
       <div className="order-toolbar">
-        <button
-          className="tool-btn"
-          disabled={!state.undo}
-          title={state.undo ? strings.undoHint(state.undo) : strings.nothingToUndo}
-          onClick={async () => warnIfLive(await api.undo(), strings.liveBlockedUndo)}
-        >
-          ↶ {strings.undo}
-        </button>
-        <span className="tool-sep" />
         <button className="tool-btn" title={strings.addTextHint} onClick={() => void api.newTextItem().then(onSelect)}>
           + {strings.addText}
         </button>
