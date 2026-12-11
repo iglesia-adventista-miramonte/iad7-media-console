@@ -1,5 +1,15 @@
 # Changes
 
+## 2.5.0 – 2026-12-10
+
+- Presets take the place of past services. A service started from a preset has the preset's name. The new save button in the bottom bar (a floppy disk) writes the playlist and program back into that preset; "Save as…" makes a new preset. A new service starts from the start screen. "+ New" and the list of past services are gone.
+- Important: the app now keeps only the 5 newest service files. The first time a new service starts after this update, older services are deleted. Past services cannot be opened in this version: to keep one, open it in the version you have now and use "Save as preset" before you install this update.
+- The Library tab lists the presets: copy a preset's playlist to this service, or start a service with it.
+- While an item is on the screens, the preview follows the live slide, Bible verse or song stanza, so the arrow keys move both. Click another page to look at it without touching the screens; "Back to what is live" returns. "Go live" turns into "Take off the screens" while the item is live.
+- The preview is simpler: the operator note is one line under the picture (it never shows on the stage screen), and the options are small buttons with the full sentence in their tooltip. Cues open with "+ Cues". New "?" buttons explain how things work.
+- The top bar keeps only "Hide screens". Logo, Clear text and Black screen are used by key (. or B for black, Esc for the text, F1–F8 for favorites), on the remote, and per group on the Setup page.
+- The Undo button left the playlist toolbar; Ctrl+Z still undoes. The Add button stays in its place when the panel is narrow.
+
 ## 2.4.2 – 2026-12-05
 
 - PowerPoint slide timings work. When a slide has an "After" time in PowerPoint (Transitions), the slide changes by itself after that time when it is live. Slides with no time wait for you, like "on click". If the show is set to "Loop continuously", it goes back to the first slide after the last one. The thumbnails show each slide's time ("⏱ 5 s"), and the Live panel shows the seconds to the next slide. Changing the slide by hand starts the time of the new slide. You can turn this off for one presentation ("Change pages with the presentation's timings"). Animations inside a slide still do not play.
