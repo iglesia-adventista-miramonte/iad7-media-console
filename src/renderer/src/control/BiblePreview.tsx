@@ -3,7 +3,7 @@ import { shownStyle } from '../../../shared/textStyle'
 import type { BibleScreen, ItemSettings, ServiceItem, ServiceState, TextLayer } from '../../../shared/types'
 import { strings } from '../strings'
 import { ScreenView } from '../view/ScreenView'
-import { NotesAndStatus, PreviewStage, TargetSelect } from './PreviewPanel'
+import { FollowLiveChip, GoLiveButton, ItemActions, PreviewStage, TargetSelect, useLiveFollow } from './PreviewPanel'
 import { previewIdle, TextStyleDialog } from './TextStyleDialog'
 
 const api = window.mediaConsole
@@ -14,18 +14,20 @@ export function BiblePreview({ state, item }: { state: ServiceState; item: Servi
   const ref = item.bible!
   const s = item.settings
   const [screens, setScreens] = useState<BibleScreen[]>([])
-  const [index, setIndex] = useState(0)
   const [styleOpen, setStyleOpen] = useState(false)
   const set = (settings: Partial<ItemSettings>) => void api.updateItem(item.id, { settings })
+  const live = state.groups.map((g) => g.live.text).find((t) => t?.itemId === item.id)
+  // The preview follows the verse that is on the screens, like the slides do.
+  const nav = useLiveFollow(live?.index, live?.take)
+  const index = nav.page
 
   useEffect(() => {
     void api.bibleScreens(ref, s).then((list) => {
       setScreens(list)
-      setIndex((i) => Math.min(i, Math.max(0, list.length - 1)))
+      nav.clamp(list.length - 1)
     })
   }, [JSON.stringify(ref), JSON.stringify(s)])
 
-  const live = state.groups.map((g) => g.live.text).find((t) => t?.itemId === item.id)
   const version = state.bibles.find((b) => b.id === ref.bibleId)
   const preview: TextLayer | null = screens.length
     ? { itemId: item.id, take: -1, title: item.title, ref, screens, index, settings: s, style: shownStyle(state.textStyles.bible, s) }
@@ -35,22 +37,23 @@ export function BiblePreview({ state, item }: { state: ServiceState; item: Servi
   return (
     <section className="panel preview">
       <div className="preview-head">
-        <h2 className="label">{strings.previewLabel}</h2>
         <div className="preview-title">
-          <span className="selected-title">{item.title}</span>
+          <span className="title-row">
+            <span className="selected-title">{item.title}</span>
+            <ItemActions item={item} />
+          </span>
           <span className="dim mono">
             {version?.abbrev ?? strings.bibleMissing} · {strings.versesToScreens(verseCount, screens.length)}
           </span>
         </div>
         <TargetSelect state={state} />
-        <button className="btn btn-live" disabled={!version} onClick={() => void api.goLive(item.id)}>
-          {strings.goLive} ⏎
-        </button>
+        <GoLiveButton state={state} item={item} layer="text" disabled={!version} onGoLive={() => void api.goLive(item.id)} />
       </div>
 
       <PreviewStage item={item}>
         <div className="preview-box">
           {preview && <ScreenView content={null} text={preview} idle={previewIdle(state)} overlays={noOverlays} />}
+          <FollowLiveChip adrift={nav.adrift} onFollow={nav.followLive} />
         </div>
       </PreviewStage>
       {screens[index] && screens[index].text.endsWith('…') && <p className="dim small">{strings.splitNote}</p>}
@@ -62,7 +65,7 @@ export function BiblePreview({ state, item }: { state: ServiceState; item: Servi
             <button
               key={i}
               className={['chip', i === index ? 'is-on' : '', isLive ? 'chip-live' : ''].join(' ')}
-              onClick={() => setIndex(i)}
+              onClick={() => nav.show(i)}
               onDoubleClick={() => (live ? void api.showVerse(sc.verse) : void api.goLive(item.id))}
             >
               {sc.label}
@@ -133,7 +136,6 @@ export function BiblePreview({ state, item }: { state: ServiceState; item: Servi
         <ItemBackground item={item} onStyle={() => setStyleOpen(true)} />
       </div>
 
-      <NotesAndStatus item={item} />
       {styleOpen && <TextStyleDialog state={state} kind="bible" onClose={() => setStyleOpen(false)} />}
     </section>
   )
@@ -142,7 +144,6 @@ export function BiblePreview({ state, item }: { state: ServiceState; item: Servi
 /** Preview of a song or typed text: one stanza per screen, full screen or lower third. The text can be typed or changed here. */
 export function SongPreview({ state, item }: { state: ServiceState; item: ServiceItem }) {
   const s = item.settings
-  const [index, setIndex] = useState(0)
   const [styleOpen, setStyleOpen] = useState(false)
   const list = item.stanzas ?? []
   const typed = !item.path
@@ -155,7 +156,9 @@ export function SongPreview({ state, item }: { state: ServiceState; item: Servic
   const live = state.groups.map((g) => g.live.text).find((t) => t?.itemId === item.id)
   const ready = item.cache === 'ready' && screens.length > 0
   const set = (settings: Partial<ItemSettings>) => void api.updateItem(item.id, { settings })
-  const shown = Math.min(index, Math.max(0, screens.length - 1))
+  // The preview follows the stanza that is on the screens.
+  const nav = useLiveFollow(live?.index, live?.take)
+  const shown = Math.min(nav.page, Math.max(0, screens.length - 1))
   const preview: TextLayer | null = ready
     ? { itemId: item.id, take: -1, title: item.title, screens, index: shown, settings: s, style: shownStyle(state.textStyles.song, s) }
     : null
@@ -169,20 +172,20 @@ export function SongPreview({ state, item }: { state: ServiceState; item: Servic
   return (
     <section className="panel preview">
       <div className="preview-head">
-        <h2 className="label">{strings.previewLabel}</h2>
         <div className="preview-title">
-          <input
-            className="input title-input"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => title.trim() && title !== item.title && void api.updateItem(item.id, { title })}
-          />
+          <span className="title-row">
+            <input
+              className="input title-input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => title.trim() && title !== item.title && void api.updateItem(item.id, { title })}
+            />
+            <ItemActions item={item} />
+          </span>
           <span className="dim mono">{ready ? strings.stanzaCount(list.length) : typed ? strings.noTextYet : strings.cacheStates(item)}</span>
         </div>
         <TargetSelect state={state} />
-        <button className="btn btn-live" disabled={!ready || editing} onClick={() => void api.goLive(item.id)}>
-          {strings.goLive} ⏎
-        </button>
+        <GoLiveButton state={state} item={item} layer="text" disabled={!ready || editing} onGoLive={() => void api.goLive(item.id)} />
       </div>
 
       {editing ? (
@@ -225,6 +228,7 @@ export function SongPreview({ state, item }: { state: ServiceState; item: Servic
           <PreviewStage item={item}>
             <div className="preview-box">
               {preview && <ScreenView content={null} text={preview} idle={previewIdle(state)} overlays={noOverlays} />}
+              <FollowLiveChip adrift={nav.adrift} onFollow={nav.followLive} />
             </div>
           </PreviewStage>
           <div className="chips screen-chips">
@@ -232,7 +236,7 @@ export function SongPreview({ state, item }: { state: ServiceState; item: Servic
               <button
                 key={i}
                 className={['chip', i === shown ? 'is-on' : '', live?.index === i ? 'chip-live' : ''].join(' ')}
-                onClick={() => setIndex(i)}
+                onClick={() => nav.show(i)}
                 onDoubleClick={() => (live ? void api.showVerse(sc.verse) : void api.goLive(item.id))}
               >
                 {sc.label}
@@ -277,7 +281,6 @@ export function SongPreview({ state, item }: { state: ServiceState; item: Servic
         </div>
         <ItemBackground item={item} onStyle={() => setStyleOpen(true)} />
       </div>
-      <NotesAndStatus item={item} />
       {styleOpen && <TextStyleDialog state={state} kind="song" onClose={() => setStyleOpen(false)} />}
     </section>
   )

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ClockCorner, ClockSettings, OutputStatus } from '../../../shared/types'
 import { formatClock, useNow } from '../view/clock'
 import { strings } from '../strings'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -58,8 +59,10 @@ export function ClockSection({ outputs }: { outputs: OutputStatus[] }) {
 
   return (
     <section className="panel">
-      <h2 className="label">{strings.cornerClockLabel}</h2>
-      <p className="help">{strings.cornerClockHelp}</p>
+      <h2 className="label">
+        {strings.cornerClockLabel}
+        <InfoTip text={strings.cornerClockHelp} />
+      </h2>
       <div className="remote-row">
         <label className="switch">
           <input type="checkbox" role="switch" checked={clock.enabled} onChange={(e) => update({ enabled: e.target.checked })} />

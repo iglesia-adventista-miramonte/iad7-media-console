@@ -5,6 +5,7 @@ import { CaptureDialog } from './CaptureItem'
 import { FolderBox } from './FolderBox'
 import { SharedSection } from './SharedSection'
 import { YoutubeDialog } from './YoutubeDialog'
+import { warnIfLive } from './liveBlock'
 
 const api = window.mediaConsole
 const itemDragType = 'application/x-media-console-item'
@@ -311,9 +312,9 @@ function OrderRow(props: {
             className="row-remove"
             title={strings.removeFromOrder}
             aria-label={strings.removeFromOrder}
-            onClick={(e) => {
+            onClick={async (e) => {
               e.stopPropagation()
-              void api.removeItem(item.id)
+              warnIfLive(await api.removeItem(item.id), strings.liveBlockedRemove)
             }}
             onDoubleClick={(e) => e.stopPropagation()}
           >

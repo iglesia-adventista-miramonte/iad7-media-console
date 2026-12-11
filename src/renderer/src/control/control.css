@@ -1,7 +1,16 @@
+/* The control window itself never scrolls. Only the panes inside it do, so
+   there is one scroll bar on the page and not two. */
+html,
+body {
+  overflow: hidden;
+}
+
 .app {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Three columns: tabs, app name in the middle, clock and buttons. The two
@@ -14,6 +23,8 @@
   padding: 10px 16px;
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border-panel);
+  /* The top bar keeps its height; the content below it takes the rest. */
+  flex: none;
 }
 .app-name {
   font-weight: 700;
@@ -22,6 +33,8 @@
 
 .content {
   flex: 1;
+  /* Without this the page itself grows and gets a second scroll bar. */
+  min-height: 0;
   overflow-y: auto;
   padding: 16px;
   display: flex;
@@ -502,6 +515,7 @@
 }
 
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -555,9 +569,17 @@
 .row.is-done .row-title {
   text-decoration: line-through;
 }
-.row.is-next {
-  background: var(--preview-tint);
-  border-color: var(--preview);
+/* The next item: a thin blue bar at the left edge, not a filled row. Only the
+   item that is on the screens fills its row, so one look tells them apart. */
+.row.is-next::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--preview);
 }
 .row.is-live {
   background: var(--live-tint);
@@ -579,18 +601,22 @@
 
 .tag {
   padding: 2px 6px;
+  border: 1px solid transparent;
   font-size: 10px;
   font-weight: 700;
   border-radius: 3px;
   letter-spacing: 0.6px;
 }
+/* The item on the screens: a full red mark. */
 .tag-live {
   background: var(--live);
   color: #fff;
 }
+/* The next item: only an outline, quieter than the live mark. */
 .tag-next {
-  background: var(--preview);
-  color: #0b1420;
+  background: transparent;
+  border-color: var(--preview);
+  color: var(--preview);
 }
 .status-done {
   display: inline-flex;
@@ -678,6 +704,20 @@
 .btn-live:hover:not(:disabled) {
   border-color: #fff;
 }
+/* "Take off the screens": in the place of "Go live" while the item is on the
+   screens. Same size, but an outline, so the two are never taken for each
+   other in a dim room. */
+.btn-take-off {
+  min-height: 36px;
+  background: transparent;
+  border-color: var(--live);
+  color: #ff8a8d;
+  font-weight: 600;
+}
+.btn-take-off:hover {
+  background: var(--live-tint);
+  color: #fff;
+}
 .btn-next {
   background: var(--preview-tint);
   border-color: var(--preview);
@@ -739,7 +779,14 @@
 }
 .group-output-name {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 600;
+}
+.group-output .select {
+  min-width: 0;
 }
 .dot {
   width: 8px;
@@ -841,17 +888,32 @@
 .group-card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
+/* A long group name is cut with "…" instead of pushing the buttons out of
+   the column. */
 .group-card-name {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 700;
+}
+.group-card-head .badge,
+.group-card-head .btn {
+  flex: none;
 }
 .group-now {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 24px;
+  min-width: 0;
+}
+.group-now .row-title {
+  min-width: 0;
 }
 .group-card .group-output {
   background: transparent;
@@ -1071,6 +1133,15 @@
   font-size: 12px;
 }
 /* ---- Step 4: preview panel, small live copies ---- */
+/* Everything in the preview panel keeps the same width as the picture, so the
+   title, the picture, the note row and the options share one left and right
+   edge. */
+.preview > * {
+  width: 100%;
+  max-width: 880px;
+  margin-left: auto;
+  margin-right: auto;
+}
 .preview-head {
   display: flex;
   align-items: center;
@@ -1085,6 +1156,24 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+}
+/* The item name, with the check mark (and "copy again" when it failed) right
+   after it. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.title-row .selected-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.title-row .title-input {
+  flex: 1;
+  min-width: 0;
 }
 .preview-box {
   position: relative;
@@ -1107,6 +1196,29 @@
   inset: 0;
   display: grid;
   place-items: center;
+}
+/* "Back to what is live": over the bottom of the preview picture, shown only
+   while the item is on the screens and the preview is on another page. */
+.follow-live {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 5px 12px;
+  background: var(--preview);
+  color: #0b1420;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+.follow-live:hover {
+  filter: brightness(1.08);
 }
 .preview-muted {
   position: absolute;
@@ -1150,6 +1262,16 @@
   gap: 12px 20px;
   margin-bottom: 12px;
 }
+/* Every options block of an item type sits in here, so they all keep the same
+   left edge and the same space between them, whatever the item type is. */
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.options > * {
+  margin-bottom: 0;
+}
 .option {
   display: flex;
   flex-direction: column;
@@ -1167,26 +1289,46 @@
   display: flex;
   gap: 6px;
 }
-/* Video settings: three columns that sit next to each other. */
-.option-cols {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 24px;
-  margin-bottom: 14px;
+/* Video settings: one row under the time bar. It wraps when the panel is
+   narrow. The name of each control is in its tooltip. */
+.video-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
 }
-@media (max-width: 1100px) {
-  .option-cols {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
+.end-action {
+  width: auto;
+  max-width: 220px;
+}
+.video-row .select {
+  width: auto;
+  max-width: 200px;
 }
 .volume-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 .volume-row input {
-  flex: 1;
-  min-width: 0;
+  width: 92px;
+}
+.volume-icon {
+  font-size: 13px;
+  color: var(--text-2);
+}
+/* The marks of a video, listed under the row when there are any. */
+.cue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+/* "Set start" and "set end": the arrow, and the time when one is set. */
+.point-btn .mono {
+  margin-left: 4px;
+  font-size: 11px;
 }
 .btn-play {
   min-width: 64px;
@@ -1217,48 +1359,156 @@
   font-size: 12px;
 }
 /* Notes, auto-done, mark done and remove: one row at the bottom of the preview. */
-.preview-common {
-  display: flex;
+/* The check mark in the row with the item name: gray while the item is not
+   done, green when it is. */
+.done-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-panel);
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  color: var(--text-2);
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+  cursor: pointer;
 }
-.preview-common .check {
-  min-height: 32px;
-  white-space: nowrap;
+.done-btn:hover {
+  background: var(--bg-button);
+  color: var(--text);
+}
+.done-btn.is-done {
+  background: var(--ok-tint, transparent);
+  border-color: var(--ok);
+  color: var(--ok);
 }
 .field-col {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-/* The preview picture, with the item notes in a column on its right. */
+/* The preview picture, with the operator note on one line under it. */
 .preview-stage {
   display: flex;
-  justify-content: center;
-  gap: 16px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 12px;
 }
 .preview-stage .preview-box {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   margin: 0;
 }
-.preview-notes {
-  width: 240px;
-  flex-shrink: 0;
+/* Under the picture, in line with it: the note on the left, the page controls
+   of this item type on the right. */
+.preview-under {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 880px;
+}
+/* The note line: looks like text, opens the field when it is clicked. */
+.notes-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+  padding: 3px 8px;
+  background: transparent;
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: text;
+}
+.notes-line:hover {
+  background: var(--bg-button);
+  border-color: var(--border-panel);
+}
+.notes-icon {
+  flex: none;
+}
+.notes-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+.notes-add {
+  flex: 1;
 }
 .notes {
   flex: 1;
-  width: 100%;
-  min-height: 80px;
-  padding: 8px 10px;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.4;
   resize: none;
+}
+/* The chips of the item, on the right of the note: first "mark done by
+   itself", then the ones of this item type. */
+.preview-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.chip.auto-done {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 13px;
+  line-height: 1;
+}
+/* Slides: the pages that change by themselves. One small button each, with
+   the whole sentence in the tooltip. */
+.slide-auto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.slide-auto .chip {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 14px;
+  line-height: 1;
+}
+.slide-auto-secs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.slide-auto-secs .input-num {
+  width: 54px;
+  height: 26px;
+  padding: 0 6px;
+}
+/* A line between the automatic pages and the page buttons. */
+.slide-auto + .page-nav {
+  padding-left: 10px;
+  border-left: 1px solid var(--border-panel);
+}
+/* Back, "3 / 12", forward: the pages of the item in the preview. */
+.page-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.page-count {
+  min-width: 52px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-2);
 }
 
 .mini {
@@ -1271,7 +1521,12 @@
 }
 .group-col {
   overflow-y: auto;
+  /* Nothing in this column may push it sideways. */
+  overflow-x: hidden;
   width: 280px;
+}
+.group-col > * {
+  min-width: 0;
 }
 
 /* ---- Step 5: slides ---- */
@@ -2114,11 +2369,53 @@
   padding-right: 12px;
   border-right: 1px solid var(--border-panel);
 }
-.service-select {
-  min-width: 180px;
+/* The name of this service: looks like text, a click opens the field. */
+.service-name {
   max-width: 240px;
-  min-height: 32px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 4px 6px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font: inherit;
   font-weight: 600;
+  cursor: text;
+}
+.service-name:hover {
+  background: var(--bg-button);
+  border-color: var(--border-panel);
+}
+/* The preset this service was started from, or saved to. */
+/* A button that is only a picture (the save button in the bottom bar). */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-2);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--bg-button);
+  border-color: var(--border-panel);
+  color: var(--text);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-btn.is-saved {
+  color: var(--ok);
 }
 .service-name-input {
   width: 200px;
@@ -2840,34 +3137,6 @@
   right: 6px;
   bottom: 6px;
 }
-.start-recent {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-panel);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.start-recent-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 38px;
-  padding: 0 14px;
-  background: transparent;
-  color: var(--text);
-  border: 0;
-  border-bottom: 1px solid var(--border-panel);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.start-recent-row:last-child {
-  border-bottom: 0;
-}
-.start-recent-row:hover {
-  background: var(--bg-card);
-}
 .start-empty {
   align-self: flex-start;
 }
@@ -3228,4 +3497,66 @@
 }
 .slide-video-options .button-row {
   align-items: center;
+}
+
+/* ---- Info button ("?") ----
+   A small round button next to a title or a label. A click shows the
+   explanation in a box that floats above the page. */
+.infotip {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.infotip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-2);
+  border: 1px solid var(--border-control);
+  border-radius: 50%;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+.infotip-btn:hover,
+.infotip-btn.is-open {
+  background: var(--bg-button);
+  color: var(--text);
+}
+.infotip-box {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 6px);
+  left: -6px;
+  width: 290px;
+  max-width: 70vw;
+  padding: 9px 11px;
+  background: var(--bg-panel);
+  color: var(--text-2);
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  white-space: normal;
+}
+.infotip-box.is-right {
+  left: auto;
+  right: -6px;
+}
+/* For a button near the bottom of the window: the box opens upwards. */
+.infotip-box.is-up {
+  top: auto;
+  bottom: calc(100% + 6px);
 }

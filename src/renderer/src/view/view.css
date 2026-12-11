@@ -207,18 +207,6 @@
   font-size: 4cqh;
   color: #9aa0a8;
 }
-.stage-notes {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  padding: 1.5cqh 1.5cqw;
-  background: #16191d;
-  border-radius: 1cqh;
-  font-size: 3.6cqh;
-  line-height: 1.35;
-  color: #e8e6e1;
-  white-space: pre-line;
-}
 .stage-right {
   flex: 1;
   min-width: 0;

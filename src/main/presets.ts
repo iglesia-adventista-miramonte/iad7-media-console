@@ -54,6 +54,34 @@ export function saveAsPreset(info: PresetInfo): void {
   svc.setPresetId(preset.id)
 }
 
+/**
+ * "Save": write the order and program of this service into the preset it came
+ * from, keeping its name, days and time. Returns false when this service has
+ * no preset (then the window asks for a name with "Save as").
+ */
+export function saveToPreset(): boolean {
+  const id = svc.presetId()
+  const preset = id ? all().find((p) => p.id === id) : undefined
+  if (!preset) return false
+  const items = svc.orderSnapshot()
+  const program = svc.program().map((p) => ({ ...p }))
+  settings.presets = all().map((p) => (p.id === preset.id ? { ...p, items, program } : p))
+  saveSettings(settings)
+  notify()
+  return true
+}
+
+/** The items of a preset, to look at before copying them. */
+export function presetItems(id: string): Service['items'] {
+  return all().find((p) => p.id === id)?.items ?? []
+}
+
+/** Copy the order of a preset to the end of this service. */
+export function copyPresetOrder(id: string): void {
+  const preset = all().find((p) => p.id === id)
+  if (preset) svc.copyOrder({ id: preset.id, name: preset.name, date: '', items: preset.items })
+}
+
 /** Change the name, days or time. The order and program stay the same. */
 export function updatePreset(id: string, info: PresetInfo): void {
   const clean = cleanInfo(info)

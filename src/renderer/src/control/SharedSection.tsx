@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import type { ServiceState, SharedEntry, SharedState } from '../../../shared/types'
 import { strings } from '../strings'
 import { TypeIcon } from './OrderPanel'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -121,10 +122,12 @@ export function SharedSection({ state }: { state: ServiceState }) {
     return (
       <div {...boxProps}>
         {resizeHandle}
-        <div className="shared-head">{title}</div>
+        <div className="shared-head">
+          {title}
+          <InfoTip text={strings.sharedHelp} up />
+        </div>
         {!collapsed && (
           <>
-            <p className="help small">{strings.sharedHelp}</p>
             <form
               className="button-row tight"
               onSubmit={(e) => {

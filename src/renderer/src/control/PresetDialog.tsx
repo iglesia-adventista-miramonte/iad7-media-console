@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { PresetInfo, PresetSummary, ServiceState } from '../../../shared/types'
 import { strings } from '../strings'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -60,13 +61,15 @@ export function PresetDialog({ state, preset, onClose }: { state: ServiceState; 
       {/* tabIndex: a click on an empty part of this window keeps the keys inside it. */}
       <form className="dialog preset-dialog" tabIndex={-1} onClick={(e) => e.stopPropagation()} onSubmit={(e) => void submit(e)}>
         <div className="dialog-head">
-          <h2 className="bible-title">{editing ? strings.presetEditTitle : strings.presetSaveTitle}</h2>
+          <h2 className="bible-title">
+            {editing ? strings.presetEditTitle : strings.presetSaveTitle}
+            {!editing && <InfoTip text={strings.presetSaveHelp(state.service.items.length)} />}
+          </h2>
           <div className="spacer" />
           <button type="button" className="btn btn-small btn-quiet" onClick={onClose}>
             ✕
           </button>
         </div>
-        {!editing && <p className="help small">{strings.presetSaveHelp(state.service.items.length)}</p>}
 
         <label className="preset-field">
           <span className="label-inline">{strings.presetName}</span>
@@ -86,10 +89,12 @@ export function PresetDialog({ state, preset, onClose }: { state: ServiceState; 
         </div>
 
         <label className="preset-field">
-          <span className="label-inline">{strings.presetTime}</span>
+          <span className="label-inline">
+            {strings.presetTime}
+            <InfoTip text={strings.presetScheduleHelp} />
+          </span>
           <input className="input preset-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
-        <p className="help small">{strings.presetScheduleHelp}</p>
 
         <div className="preset-actions">
           {editing && (

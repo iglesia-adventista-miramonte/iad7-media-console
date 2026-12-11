@@ -1141,7 +1141,12 @@ export function orderSnapshot(): ServiceItem[] {
   return service.items.map(freshItem)
 }
 
-/** Remember the preset of this service, so "Save as preset" can offer to update it. */
+/** The preset this service was started from or last saved to, if any. */
+export function presetId(): string | undefined {
+  return service.presetId
+}
+
+/** Remember the preset of this service, so "Save" writes to it. */
 export function setPresetId(id: string): void {
   service.presetId = id
   changed()
@@ -1401,9 +1406,10 @@ export function hymnNextSlideIn(itemId: string): number | null {
 
 // ---- Stage screen ----
 
-/** Now, next and notes for the stage screens. */
+/** Now and next for the stage screens. The item notes are not sent: they are
+ * for the operator of this app, not for the people on the platform. */
 export function stageInfo(groupId: string): {
-  now: { title: string; notes?: string; detail?: string } | null
+  now: { title: string; detail?: string } | null
   next: { title: string } | null
   countdownTitle?: string
 } {
@@ -1413,12 +1419,12 @@ export function stageInfo(groupId: string): {
   let detail: string | undefined
   if (g.text && g.text.itemId === id) detail = g.text.screens[g.text.index]?.label
   else if (g.content?.type === 'slides') detail = `${(g.content.page ?? 0) + 1} / ${g.content.pageUrls?.length ?? 1}`
-  // The notes of a chosen file live on its folder row.
+  // A chosen file inside a folder shows as "Folder › File".
   const parent = service.items.find((i) => i.child?.id === id)
   const n = nextIndex()
   const nextItem = n >= 0 ? service.items[n] : undefined
   return {
-    now: item ? { title: parent ? `${parent.title} › ${item.title}` : item.title, notes: item.notes || parent?.notes, detail } : null,
+    now: item ? { title: parent ? `${parent.title} › ${item.title}` : item.title, detail } : null,
     next: nextItem ? { title: nextItem.child ? `${nextItem.title} › ${nextItem.child.title}` : nextItem.title } : null,
     countdownTitle: g.content?.type === 'countdown' ? item?.title : undefined
   }

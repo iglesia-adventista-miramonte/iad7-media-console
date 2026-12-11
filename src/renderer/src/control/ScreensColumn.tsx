@@ -79,9 +79,11 @@ function AudioLayerCard() {
     <div className="group-card audio-card">
       <div className="group-card-head">
         <span className="group-card-name">{strings.audioLabel}</span>
-        <button className="btn btn-small btn-quiet" disabled={!audio.item} onClick={() => void api.stopItemAudio()}>
-          {strings.audioX}
-        </button>
+        {audio.item && (
+          <button className="btn btn-small btn-quiet" onClick={() => void api.stopItemAudio()}>
+            {strings.audioX}
+          </button>
+        )}
       </div>
       {audio.item && (
         <div className="group-now">
@@ -137,14 +139,22 @@ function GroupCard({ group, state, screens }: { group: GroupView; state: Service
   return (
     <div className={content || live.text ? 'group-card is-live' : 'group-card'}>
       <div className="group-card-head">
-        <span className="group-card-name">{config.name}</span>
+        <span className="group-card-name" title={config.name}>
+          {config.name}
+        </span>
         {isTarget && <span className="badge badge-preview">{strings.target}</span>}
-        <button className="btn btn-small btn-quiet" disabled={!live.text} onClick={() => void api.clearText(config.id)}>
-          {strings.textX}
-        </button>
-        <button className="btn btn-small btn-quiet" disabled={!content} onClick={() => void api.clear(config.id)}>
-          {strings.clear}
-        </button>
+        {/* The clear buttons show only when there is something to clear: a
+            button that can never be pressed only takes room in a narrow column. */}
+        {live.text && (
+          <button className="btn btn-small btn-quiet" onClick={() => void api.clearText(config.id)}>
+            {strings.textX}
+          </button>
+        )}
+        {content && (
+          <button className="btn btn-small btn-quiet" onClick={() => void api.clear(config.id)}>
+            {strings.clear}
+          </button>
+        )}
       </div>
       {config.stageView && (
         // Stage screens: the stage layout, or what the audience sees on the whole screen (for example a lyric video).

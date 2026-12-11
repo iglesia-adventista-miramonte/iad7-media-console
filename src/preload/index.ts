@@ -69,17 +69,17 @@ const api: MediaConsoleApi = {
 
   // Services
   newService: () => invoke('services:new'),
-  openService: (id) => invoke('services:open', id),
   renameService: (name) => invoke('services:rename', name),
   startPreset: (id) => invoke('presets:start', id),
   saveAsPreset: (info) => invoke('presets:save', info),
+  savePreset: () => invoke('presets:saveNow'),
+  presetItems: (id) => invoke('presets:items', id),
+  copyPresetOrder: (id) => invoke('presets:copy', id),
   updatePreset: (id, info) => invoke('presets:update', id, info),
   deletePreset: (id) => invoke('presets:delete', id),
   setProgram: (parts) => invoke('program:set', parts),
   saveProgramTemplate: () => invoke('program:saveTemplate'),
   useProgramTemplate: () => invoke('program:useTemplate'),
-  serviceItems: (id) => invoke('services:items', id),
-  copyOrderFrom: (id) => invoke('services:copy', id),
 
   // Library, favorites, hotkeys
   pickLibraryFolder: () => invoke('library:pick'),

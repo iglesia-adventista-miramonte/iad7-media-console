@@ -86,7 +86,7 @@ interface ServiceItem {
   path?: string;          // source file (original)
   localCopyPath?: string; // cached copy used for playback
   section?: string;       // "Before service", "Culto"
-  notes?: string;
+  notes?: string;        // a note for the operator, see 5.3
   status: 'pending' | 'live' | 'done';
   settings: Record<string, unknown>;  // per type, see section 6
   folderChoice?: string;  // for type 'folder': chosen file inside the folder
@@ -108,7 +108,11 @@ See `docs/design/Main.dc.html`. Dark theme (dim room).
 ### 5.1 Top bar
 - Left: Service / Setup tabs (Setup was called Screens before). Center: app name. Right: clock and elapsed
   time, the "No output screen" chip when it applies, and the buttons.
-- Buttons: **Logo**, **Clear text**, **Black screen (all)**, **Hide screens**.
+- Button: **Hide screens**, the only one in the top bar. Logo, Clear text
+  and Black screen are not there: during a service they are used by key or
+  by hotkey (`.` or B for the black screen, Esc for the text, F1-F8 for a
+  favorite), and they also stay on the remote control and on the Setup
+  page (per group).
 - **Hide screens** hides all output windows (it does not close them), so the
   output screens show the Windows desktop: a Zoom window, a browser, another
   program. This is the only case where a screen may show the desktop, and only
@@ -191,28 +195,53 @@ The Order tab is labeled "Playlist" in the app. This document and the code still
 
 **Library tab** — see `docs/design/Library.dc.html`
 - Library root folders (Himnario, Videos, Fondos, Anuncios, Música de fondo,
-  Compartida) and past services.
+  Compartida) and the saved presets.
 - Path bar, type filters, sort, file tiles (type, length, last used).
 - Details panel: Add to order, Open in preview, Add to Favorites.
-- "Reuse a past service": copy its order to the current service.
+- A preset shows its playlist, with "Copy the playlist to this service" and
+  "Start a service with this preset". Past services are not listed anywhere:
+  the app keeps what the operator saves on purpose, which are the presets.
 - "★ Favorites" is a library folder. It replaces the old Bookmarks panel.
 
 ### 5.3 Center: Preview
 - Shows the selected item. Nothing goes on screens until **Go live**.
+- **The preview follows what is live.** While the item in the preview is the
+  one on the screens, the preview picture shows the live page, so the arrow
+  keys move both together. This covers slides (PowerPoint pages and hymn
+  pictures), Bible verses and song stanzas.
+  A click on another page or verse stops the following and shows that one,
+  without touching the screens; a chip over the picture, "Back to what is
+  live", goes back. The following starts again by itself when the item
+  leaves the screens or goes live again. Video time does not follow: the
+  live copy in the Screens column shows it.
 - "Send to" selector: a group or all screens.
+- The **Go live** button becomes **Take off the screens** while the item is
+  on the screens: it clears only the groups that show this item, and they go
+  back to their idle screen. The item stays in the list. The button is an
+  outline, not a filled red one, so the two are never taken for each other.
+  The Enter key always means "go live".
 - Keys: ← → slides or verses (also ↓ ↑ while slides are live in the target, and in the Bible tab while text is live), Space next item, Esc twice (within 1.5 s) clear all.
   Presenter clickers: Page Down / Page Up = next / previous slide, B or . =
   black screen on/off, Shift+F5 is ignored. F5 stays hotkey 5, so the
   slideshow button of a clicker can trigger it. One Esc alone does not blank
   the screens: it only removes a Bible verse that is live (see 5.5).
 - A key press after the last slide takes the slides off the screens and shows the idle screen. It never starts the next item, so a clicker cannot start a song by accident. Slides with loop start again. Auto-advance still goes to the next item.
-- Item notes and options (auto-mark done, loop, auto-advance).
+- Operator note and options (loop, auto-advance).
+- The row with the item name holds the actions on the item: "copy again" when
+  the copy failed, a check mark that marks it done or not done, "Send to", and
+  "Go live" / "Take off the screens". Removing the item is not there: its row in
+  the playlist has its own X, and the Delete key does it too.
+- "Mark done by itself at the end" is a chip next to the note, with the other
+  things that happen by themselves.
+- The note is for the person at this computer ("start at minute 2", "skip
+  slide 3"). It is one line under the preview picture; a click opens the
+  field. It never goes to any screen, the stage screen included.
 - Layout changes by item type, see section 6.
 
 ### 5.4 Right: Screens
 - One card per group with small live copies of its screens.
 - Layer clear buttons per group (Background, Text, Audio).
-- Stage card shows: now, next, clock, notes.
+- Stage card shows: now, next, clock.
 - New screens appear at the bottom with "add to a group".
 - When no output screen is connected, a yellow box at the top says "Nothing
   goes to a screen", tells why (none set up, or none connected) and has a button
@@ -338,11 +367,21 @@ The Order tab is labeled "Playlist" in the app. This document and the code still
 
 ### 5.6 Bottom: Hotkeys + Audio / Message / Stage tabs
 - **One slim bar (about 44 px), always visible.** From left to right:
-  the loaded service (selector, rename ✎, + New), hotkeys, music summary,
-  and the Audio / Message / Stage buttons.
+  the name of this service (a click renames it), a **save** button (a floppy
+  disk picture), **Save as…**, **Start screen**, hotkeys, music summary, and
+  the Audio / Message / Stage buttons.
+- A service started from a preset has the **name of that preset**, with no date
+  added, the way a document opened from a template in Word keeps the template's
+  name. Two services from the same preset have the same name; they are
+  different services.
+- The **save** button writes this playlist and program into that preset,
+  keeping its name, days and time; it turns into a green ✓ for a moment. Its
+  tooltip names the preset it writes to. **Save as…** asks for a name and makes
+  another preset. With no preset yet, only "Save as…" shows.
+- There is no "+ New" in this bar: a new service is started from the **start
+  screen**, and "Save as…" is how a new preset is made.
 - **Nothing stops the live screens by accident.** While something is on a
-  screen (or an audio item plays), + New, opening another service, starting a
-  preset, "Restart now" for an update, removing the live item, and an Undo that
+  screen (or an audio item plays), a new service, starting a preset, "Restart now" for an update, removing the live item, and an Undo that
   would remove the live item are not done: a message says to clear the screens
   first. Closing the control window asks "Close anyway?".
 - A button opens its **drawer** above the bar (max 300 px, closed by default).
@@ -379,9 +418,13 @@ The Order tab is labeled "Playlist" in the app. This document and the code still
   ready", free text). Participant countdown controls (see 7).
 
 ### 5.7 Start screen and presets
-- The start screen shows each time the app opens, and from "Start screen" in the bottom bar. It shows: Continue (the last service), presets, recent services, Empty service. Output windows stay on the idle screen while it is open.
+- The start screen shows each time the app opens, and from "Start screen" in the bottom bar. It shows: Continue (the last service), the presets, and Empty service. Output windows stay on the idle screen while it is open.
 - "Save as preset" in the bottom bar saves a copy of the order and the program, with a name, usual days (one or more) and a usual time. The same name replaces that preset. A service started from a preset opens this window with that preset filled in.
-- Starting a preset always makes a new service. Items start as not done, and a folder keeps the folder but not the chosen file. Changes in that service never change the preset.
+- The app saves the service it is working on, so a crash or a power cut cannot
+  lose it, but it keeps no history: only the last few service files stay, and
+  they are not listed anywhere. What the operator saves on purpose are the
+  presets.
+- Starting a preset always makes a new service, named after the preset. Items start as not done, and a folder keeps the folder but not the chosen file. Changes in that service never change the preset until the operator presses the save button in the bottom bar.
 - Suggested preset: among the presets for today, the one with the usual time closest to now.
 - Enter continues the last service if it is from today, if nothing is suggested, or if something is on the screens. Otherwise Enter starts the suggested preset.
 - Screens and groups are not part of a preset.
@@ -408,6 +451,12 @@ See `docs/design/Preview-*.dc.html`.
   +10 s, jump to cue, volume. When it ends: go to next item / go to idle screen
   (default) / black / hold last frame / loop. Audio output device, fade in/out
   (on by default), stop background music (on by default).
+  All of that is one row under the time bar: what happens at the end, the
+  volume, the output device, a chip for the fade and one for the background
+  music, and "+ Cues". The cue name field opens only when "+ Cues" is clicked,
+  and the cues are listed under the row when there are any. "Set start" and
+  "set end" are arrows on the time bar row, with the time next to the arrow
+  when a point is set.
 - **Song:** verse order chips (drag, repeat, skip; chorus support), verse
   thumbnails, background (video loop), text size and position, max lines,
   optional instrumental track.
@@ -418,7 +467,11 @@ See `docs/design/Preview-*.dc.html`.
   also show on Stage.
 - **Image:** Fit / Fill (crop) / Blur sides; background; auto next after N s;
   rotate by EXIF.
-- **Slides (PDF from .pptx):** page view, page thumbnails, prev/next.
+- **Slides (PDF from .pptx):** page view, page thumbnails, and one row under
+  the picture: the operator note, then the pages that change by themselves
+  (auto-advance with its seconds, loop, PowerPoint times), then back,
+  "3 / 12", forward. Each of those is one small button with an icon; the
+  whole sentence is in its tooltip.
 - **Videos that do not play.** An .mp4 can have a picture or sound format
   that the screens (Chromium) cannot play on this computer, for example HEVC
   (H.265) without the Windows decoder, or Dolby (AC-3) sound. So each video
@@ -495,6 +548,9 @@ See `docs/design/Preview-*.dc.html`.
   (top, bottom, left, right, in % of the window). See section 13.
 
 ## 7. Stage screen (participant monitor)
+
+It never shows the item notes: those are for the operator (5.3). To say
+something to the people on the platform, use a Stage tab message.
 
 - Large clock.
 - Participant countdown: for example "Sermón 30:00". Yellow at 5 min, red at 0,

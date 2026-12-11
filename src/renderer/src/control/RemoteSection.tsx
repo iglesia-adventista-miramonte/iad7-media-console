@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { RemoteStatus } from '../../../shared/types'
 import { strings } from '../strings'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -34,8 +35,10 @@ export function RemoteSection() {
 
   return (
     <section className="panel">
-      <h2 className="label">{strings.remoteLabel}</h2>
-      <p className="help">{strings.remoteHelp}</p>
+      <h2 className="label">
+        {strings.remoteLabel}
+        <InfoTip text={strings.remoteHelp} />
+      </h2>
       <div className="remote-row">
         <label className="switch">
           <input

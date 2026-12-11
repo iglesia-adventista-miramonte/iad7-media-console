@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ContentLayer, EndAction, ImageFit, ItemSettings, ServiceItem, ServiceState } from '../../../shared/types'
 import { formatTime, strings } from '../strings'
-import { warnIfLive } from './liveBlock'
 import { ScreenView, type PlaybackReport } from '../view/ScreenView'
 import { useAudioDevices } from './AudioTab'
 import { BiblePreview, SongPreview } from './BiblePreview'
@@ -12,6 +11,7 @@ import { MediaButton } from './MediaIcons'
 import { useWaveform, WaveNote, WaveTrack } from './Waveform'
 import { YoutubeViewControls } from './YoutubeViewControls'
 import { defaultYoutubeHeight } from '../../../shared/youtube'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -44,9 +44,11 @@ export function PreviewPanel({ state, item }: { state: ServiceState; item: Servi
       return (
         <section className="panel preview">
           <div className="preview-head">
-            <h2 className="label">{strings.previewLabel}</h2>
             <div className="preview-title">
-              <span className="selected-title">{item.title}</span>
+              <span className="title-row">
+                <span className="selected-title">{item.title}</span>
+                <ItemActions item={item} />
+              </span>
               <span className="dim mono">{strings.fileCount(item.folder?.count ?? 0)}</span>
             </div>
             <TargetSelect state={state} />
@@ -80,13 +82,51 @@ export function TargetSelect({ state }: { state: ServiceState }) {
   )
 }
 
+/**
+ * "Go live" while the item is not on the screens, "Take off the screens" while
+ * it is. Taking it off clears only the groups that show this item; the item
+ * stays in the list and the group goes back to its idle screen.
+ *
+ * The "⏎" hint is only on "Go live", because the Enter key always means
+ * "go live", also while the item is on the screens.
+ */
+export function GoLiveButton(props: {
+  state: ServiceState
+  item: ServiceItem
+  layer?: 'content' | 'text'
+  disabled?: boolean
+  onGoLive: () => void
+}) {
+  const { state, item, layer = 'content', disabled, onGoLive } = props
+  const live = state.groups.filter((g) => (layer === 'text' ? g.live.text?.itemId : g.live.content?.itemId) === item.id)
+  if (live.length > 0)
+    return (
+      <button
+        className="btn btn-take-off"
+        title={strings.takeOffHint}
+        onClick={() => live.forEach((g) => void (layer === 'text' ? api.clearText(g.config.id) : api.clear(g.config.id)))}
+      >
+        {strings.takeOff}
+      </button>
+    )
+  return (
+    <button className="btn btn-live" disabled={disabled} onClick={onGoLive}>
+      {strings.goLive} ⏎
+    </button>
+  )
+}
+
 function ItemPreview({ state, item }: { state: ServiceState; item: ServiceItem }) {
   const ready = item.cache === 'ready' && !!item.url
   const [playing, setPlaying] = useState(false)
   const [seek, setSeek] = useState<{ to: number; id: number } | null>(null)
   const [time, setTime] = useState<PlaybackReport | null>(null)
-  const [page, setPage] = useState(0)
   const seekCounter = useRef(0)
+  const liveContent = state.groups.map((g) => g.live.content).find((c) => c?.itemId === item.id)
+  const liveTake = liveContent?.take
+  // The preview follows the live page while this item is on the screens.
+  const nav = useLiveFollow(liveContent?.page, liveTake)
+  const page = nav.page
 
   const set = (settings: Partial<ItemSettings>) => void api.updateItem(item.id, { settings })
   const jump = (to: number) => setSeek({ to: Math.max(0, to), id: ++seekCounter.current })
@@ -110,24 +150,39 @@ function ItemPreview({ state, item }: { state: ServiceState; item: ServiceItem }
       }
     : null
 
-  const liveContent = state.groups.map((g) => g.live.content).find((c) => c?.itemId === item.id)
-  const liveTake = liveContent?.take
-
   return (
     <section className="panel preview">
       <div className="preview-head">
-        <h2 className="label">{strings.previewLabel}</h2>
         <div className="preview-title" title={item.youtube ? `${item.youtube.url}\n${item.path}` : item.path}>
-          <span className="selected-title">{item.title}</span>
+          <span className="title-row">
+            <span className="selected-title">{item.title}</span>
+            <ItemActions item={item} />
+          </span>
           <span className="dim mono">{metaLine(item)}</span>
         </div>
         <TargetSelect state={state} />
-        <button className="btn btn-live" disabled={!ready} onClick={() => void api.goLive(item.id, undefined, page)}>
-          {strings.goLive} ⏎
-        </button>
+        <GoLiveButton state={state} item={item} disabled={!ready} onGoLive={() => void api.goLive(item.id, undefined, page)} />
       </div>
 
-      <PreviewStage item={item}>
+      <PreviewStage
+        item={item}
+        controls={
+          item.type === 'slides' && ready ? (
+            <>
+              <SlideAutoControls item={item} set={set} />
+              <PageNav
+                page={page}
+                count={item.pageUrls?.length ?? 0}
+                hint={strings.slidesHelp}
+                onPage={(p) => {
+                  nav.show(p)
+                  setPlaying(false)
+                }}
+              />
+            </>
+          ) : undefined
+        }
+      >
         <div className="preview-box">
           {content && (
             <ScreenView
@@ -153,103 +208,266 @@ function ItemPreview({ state, item }: { state: ServiceState; item: ServiceItem }
           )}
           {item.type === 'audio' && ready && <span className="preview-wait audio-preview">♪ {strings.audioItemNote}</span>}
           {item.type === 'video' && ready && <span className="preview-muted">{strings.previewMuted}</span>}
+          <FollowLiveChip adrift={nav.adrift} onFollow={nav.followLive} />
         </div>
       </PreviewStage>
 
-      {/* The video did not play on this computer: say why, and that a playable copy plays instead. */}
-      {item.playFix && <p className="warn small play-fix">{strings.playFixNote(item.playFix)}</p>}
+      {/* Every options block of this item type goes in one column, so they all
+          keep the same left edge and the same space between them. */}
+      <div className="options">
+        {/* The video did not play on this computer: say why, and that a playable copy plays instead. */}
+        {item.playFix && <p className="warn small play-fix">{strings.playFixNote(item.playFix)}</p>}
 
-      {item.type === 'video' && ready && (
-        <VideoOptions
-          item={item}
-          time={time}
-          playing={playing}
-          liveTake={liveTake}
-          onPlay={() => setPlaying(!playing)}
-          onJump={jump}
-          set={set}
-        />
-      )}
-      {item.type === 'audio' && ready && <AudioWave item={item} />}
-      {item.type === 'image' && <ImageOptions item={item} set={set} />}
-      {item.hymn && ready && <HymnOptions item={item} set={set} />}
-      {item.type === 'slides' && ready && (
-        <SlidesOptions
-          item={item}
-          page={page}
-          livePage={liveContent?.page}
-          onPage={(p) => {
-            setPage(p)
-            setPlaying(false)
-          }}
-          playing={playing}
-          onPlay={() => setPlaying(!playing)}
-          set={set}
-        />
-      )}
-      {/* A YouTube item that plays from the internet: picture size and captions (SPEC 13). */}
-      {item.type === 'video' && ready && item.youtube?.mode === 'stream' && (
-        <div className="option yt-options">
-          <YoutubeViewControls
-            link={item.youtube.url}
-            view={item.settings.youtube}
-            defaultHeight={item.youtube.height}
-            onChange={(youtube) => set({ youtube })}
+        {item.type === 'video' && ready && (
+          <VideoOptions
+            item={item}
+            time={time}
+            playing={playing}
+            liveTake={liveTake}
+            onPlay={() => setPlaying(!playing)}
+            onJump={jump}
+            set={set}
           />
-        </div>
-      )}
+        )}
+        {item.type === 'audio' && ready && <AudioWave item={item} />}
+        {item.type === 'image' && <ImageOptions item={item} set={set} />}
+        {item.hymn && ready && <HymnOptions item={item} set={set} />}
+        {item.type === 'slides' && ready && (
+          <SlidesOptions
+            item={item}
+            page={page}
+            livePage={liveContent?.page}
+            onPage={(p) => {
+              nav.show(p)
+              setPlaying(false)
+            }}
+            playing={playing}
+            onPlay={() => setPlaying(!playing)}
+            set={set}
+          />
+        )}
+        {/* A YouTube item that plays from the internet: picture size and captions (SPEC 13). */}
+        {item.type === 'video' && ready && item.youtube?.mode === 'stream' && (
+          <div className="option yt-options">
+            <YoutubeViewControls
+              link={item.youtube.url}
+              view={item.settings.youtube}
+              defaultHeight={item.youtube.height}
+              onChange={(youtube) => set({ youtube })}
+            />
+          </div>
+        )}
+      </div>
 
-      <NotesAndStatus item={item} />
     </section>
   )
 }
 
 /**
- * The preview picture with the item notes in a column on its right. The notes
- * use the empty space next to the 16:9 picture. The same for every item type.
+ * Which page (or Bible screen) the preview shows.
+ *
+ * While the item is on the screens the preview follows the live page, so the
+ * big picture moves with the arrow keys and shows what the room sees. A click
+ * on another page stops the following, and a chip over the picture brings it
+ * back. The following starts again by itself when the item leaves the screens
+ * or goes live again.
  */
-export function PreviewStage({ item, children }: { item: ServiceItem; children: ReactNode }) {
+export function useLiveFollow(livePage: number | undefined, liveTake: number | undefined) {
+  const [page, setPage] = useState(0)
+  const [follow, setFollow] = useState(true)
+  // A new take: the item went live again, or it left the screens.
+  useEffect(() => setFollow(true), [liveTake])
+  const onScreens = livePage !== undefined && liveTake !== undefined
+  const following = follow && onScreens
+  return {
+    page: following ? livePage : page,
+    /** The item is on the screens and the preview is NOT following it. */
+    adrift: onScreens && !follow,
+    /** Look at another page, without touching the screens. */
+    show: (p: number) => {
+      setFollow(false)
+      setPage(p)
+    },
+    followLive: () => setFollow(true),
+    /** Keep the page inside the list when the list gets shorter. */
+    clamp: (lastPage: number) => setPage((p) => Math.min(p, Math.max(0, lastPage)))
+  }
+}
+
+/**
+ * "Back to what is live": shown over the preview picture while the item is on
+ * the screens and the preview is looking at another page.
+ */
+export function FollowLiveChip({ adrift, onFollow }: { adrift: boolean; onFollow: () => void }) {
+  if (!adrift) return null
+  return (
+    <button className="follow-live" type="button" title={strings.followLiveHint} onClick={onFollow}>
+      ↵ {strings.followLive}
+    </button>
+  )
+}
+
+/**
+ * The preview picture with one line for the operator note under it. The same
+ * for every item type. The picture takes the whole width: the note is one line
+ * until it is clicked.
+ */
+export function PreviewStage({ item, children, controls }: { item: ServiceItem; children: ReactNode; controls?: ReactNode }) {
   return (
     <div className="preview-stage">
       {children}
-      <label className="preview-notes">
-        <span className="label-inline">{strings.notes}</span>
-        <NotesInput item={item} />
-      </label>
+      <div className="preview-under">
+        <NotesLine item={item} />
+        <div className="preview-controls">
+          <AutoDoneChip item={item} />
+          {controls}
+        </div>
+      </div>
     </div>
   )
 }
 
-/** "Auto-mark done", mark done, remove: one row, the same for every item type. */
-export function NotesAndStatus({ item }: { item: ServiceItem }) {
+/**
+ * Slides: the pages that change by themselves, in the row under the picture.
+ * Each control is one small button with an icon; the whole sentence is in its
+ * tooltip. The seconds box shows only while the auto-advance is on.
+ */
+export function SlideAutoControls({ item, set }: { item: ServiceItem; set: (s: Partial<ItemSettings>) => void }) {
+  const s = item.settings
+  const on = !!s.autoAdvance
+  // PowerPoint times: only when the file has them, and the auto-advance is off.
+  const hasTimings = !item.hymn && item.pageTimings?.some((t) => t !== null)
   return (
-    <div className="preview-common">
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={item.settings.autoDone}
-          onChange={(e) => void api.updateItem(item.id, { settings: { autoDone: e.target.checked } })}
-        />
-        {strings.autoDone}
-      </label>
-      {item.status === 'done' ? (
-        <button className="btn btn-small" onClick={() => void api.setItemStatus(item.id, 'pending')}>
-          {strings.markPending}
-        </button>
-      ) : (
-        <button className="btn btn-small" onClick={() => void api.setItemStatus(item.id, 'done')}>
-          {strings.markDone}
+    <div className="slide-auto">
+      <button
+        className={on ? 'chip is-on' : 'chip'}
+        title={on ? strings.autoAdvanceChip(s.autoAdvance ?? 8) : strings.autoAdvanceOff}
+        aria-label={strings.autoNextLabel}
+        aria-pressed={on}
+        onClick={() => set({ autoAdvance: on ? null : 8 })}
+      >
+        ⏱
+      </button>
+      {on && (
+        <span className="slide-auto-secs">
+          <input
+            className="input input-num"
+            type="number"
+            min={1}
+            value={s.autoAdvance ?? 8}
+            aria-label={strings.autoAdvanceEvery}
+            onChange={(e) => set({ autoAdvance: Math.max(1, Number(e.target.value)) })}
+          />
+          <span className="dim">{strings.secondsShort}</span>
+        </span>
+      )}
+      <button
+        className={s.loop ? 'chip is-on' : 'chip'}
+        title={strings.loopChip}
+        aria-label={strings.loopSlides}
+        aria-pressed={!!s.loop}
+        onClick={() => set({ loop: !s.loop })}
+      >
+        ⟳
+      </button>
+      {hasTimings && (
+        <button
+          className={s.slideTimings !== false && !on ? 'chip is-on' : 'chip'}
+          disabled={on}
+          title={on ? strings.slideTimingsOverridden : strings.slideTimingsChip}
+          aria-label={strings.slideTimingsLabel}
+          aria-pressed={s.slideTimings !== false && !on}
+          onClick={() => set({ slideTimings: s.slideTimings === false })}
+        >
+          ⏲
         </button>
       )}
+    </div>
+  )
+}
+
+/**
+ * The page controls under the preview picture: back, "3 / 12", forward. The
+ * arrows here move the preview only; the arrow keys of the keyboard move the
+ * live page (and the preview follows it).
+ */
+export function PageNav(props: { page: number; count: number; onPage: (page: number) => void; hint: string }) {
+  const { page, count, onPage, hint } = props
+  if (count < 2) return null
+  return (
+    <div className="page-nav">
+      <button
+        className="btn btn-small btn-icon"
+        disabled={page === 0}
+        title={strings.prevPage}
+        aria-label={strings.prevPage}
+        onClick={() => onPage(page - 1)}
+      >
+        ←
+      </button>
+      <span className="mono page-count">{strings.pageOfShort(page + 1, count)}</span>
+      <button
+        className="btn btn-small btn-icon"
+        disabled={page >= count - 1}
+        title={strings.nextPage}
+        aria-label={strings.nextPage}
+        onClick={() => onPage(page + 1)}
+      >
+        →
+      </button>
+      <InfoTip text={hint} align="right" />
+    </div>
+  )
+}
+
+/**
+ * The actions on the item itself, in the row with its name: copy again when
+ * the copy failed, and the check mark that says it is done.
+ *
+ * Removing the item is not here: its row in the playlist has its own ✕, and
+ * the Delete key does it too. A second remove button next to "Go live" is too
+ * easy to hit by mistake during a service.
+ */
+export function ItemActions({ item }: { item: ServiceItem }) {
+  const done = item.status === 'done'
+  return (
+    <>
       {item.cache === 'error' && (
         <button className="btn btn-small" onClick={() => void api.retryCopy(item.id)}>
           {item.youtube?.mode === 'stream' ? strings.retryStream : item.youtube && !item.path ? strings.retryDownload : strings.retryCopy}
         </button>
       )}
-      <button className="btn btn-small btn-quiet" onClick={async () => warnIfLive(await api.removeItem(item.id), strings.liveBlockedRemove)}>
-        {strings.remove}
+      <button
+        className={done ? 'done-btn is-done' : 'done-btn'}
+        title={done ? strings.markPending : strings.markDone}
+        aria-label={done ? strings.markPending : strings.markDone}
+        aria-pressed={done}
+        onClick={() => void api.setItemStatus(item.id, done ? 'pending' : 'done')}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+          <path d="M5 12l5 5L20 7" />
+        </svg>
       </button>
-    </div>
+    </>
+  )
+}
+
+/**
+ * "Mark done by itself when it ends": one chip, next to the other things that
+ * happen by themselves. The same for every item type.
+ */
+export function AutoDoneChip({ item }: { item: ServiceItem }) {
+  const on = !!item.settings.autoDone
+  return (
+    <button
+      className={on ? 'chip is-on auto-done' : 'chip auto-done'}
+      title={strings.autoDoneHint}
+      aria-label={strings.autoDone}
+      aria-pressed={on}
+      onClick={() => void api.updateItem(item.id, { settings: { autoDone: !on } })}
+    >
+      ✓⏱
+    </button>
   )
 }
 
@@ -264,7 +482,9 @@ function metaLine(item: ServiceItem): string {
   if (item.hymn) parts.push(strings.hymnMusicNote(strings.hymnAudio[item.hymn.audio]))
   // A YouTube video that plays from the internet has no local copy.
   else if (item.youtube?.mode === 'stream') parts.push(item.cache === 'ready' ? strings.ytStreamMeta : strings.cacheStates(item))
-  else parts.push(item.cache === 'ready' ? strings.localCopyOk : strings.cacheStates(item))
+  // A copy that is ready says nothing: the line is for what the operator still
+  // has to know (how long it is, and anything that is not ready).
+  else if (item.cache !== 'ready') parts.push(strings.cacheStates(item))
   return parts.join(' · ')
 }
 
@@ -302,17 +522,47 @@ function HymnOptions({ item, set }: { item: ServiceItem; set: (s: Partial<ItemSe
   )
 }
 
-/** Notes are saved when the field loses focus, not on every key. */
-function NotesInput({ item }: { item: ServiceItem }) {
+/**
+ * The operator note: one line under the picture. A click opens the field. It
+ * is a note for the person at this computer ("start at minute 2", "skip slide
+ * 3"); it never goes to a screen.
+ */
+function NotesLine({ item }: { item: ServiceItem }) {
+  const [editing, setEditing] = useState(false)
+  const note = (item.notes ?? '').trim()
+  if (editing) return <NotesInput item={item} onDone={() => setEditing(false)} />
+  return (
+    <button className="notes-line" type="button" title={strings.notesHint} onClick={() => setEditing(true)}>
+      <span className="notes-icon">✎</span>
+      {note ? <span className="notes-text">{note}</span> : <span className="notes-add dim">{strings.addNote}</span>}
+    </button>
+  )
+}
+
+/** The note is saved when the field loses focus, not on every key. */
+function NotesInput({ item, onDone }: { item: ServiceItem; onDone: () => void }) {
   const [text, setText] = useState(item.notes ?? '')
   useEffect(() => setText(item.notes ?? ''), [item.notes])
   return (
     <textarea
       className="input notes"
       value={text}
+      aria-label={strings.notes}
+      autoFocus
+      rows={2}
       placeholder={strings.notesPlaceholder}
       onChange={(e) => setText(e.target.value)}
-      onBlur={() => text !== (item.notes ?? '') && void api.updateItem(item.id, { notes: text })}
+      onKeyDown={(e) => {
+        // Escape leaves the field without saving what was typed.
+        if (e.key === 'Escape') {
+          setText(item.notes ?? '')
+          onDone()
+        }
+      }}
+      onBlur={() => {
+        if (text !== (item.notes ?? '')) void api.updateItem(item.id, { notes: text })
+        onDone()
+      }}
     />
   )
 }
@@ -348,7 +598,6 @@ function VideoOptions(props: {
   const s = item.settings
   const duration = time?.duration || item.duration || 0
   const now = time?.currentTime ?? s.start ?? 0
-  const [cueLabel, setCueLabel] = useState('')
   const pct = (t: number) => `${duration ? (t / duration) * 100 : 0}%`
   const cues = s.cues ?? []
   const wave = useWaveform(item.url)
@@ -379,11 +628,16 @@ function VideoOptions(props: {
         <span className="mono dim">{formatTime(duration || undefined)}</span>
         <WaveNote wave={wave} time={now} />
         <span className="tool-sep" />
-        <button className="btn btn-small" title={strings.points} onClick={() => set({ start: now })}>
-          {strings.setStart} {s.start ? formatTime(s.start) : ''}
+        <button className="btn btn-small point-btn" title={strings.setStart} aria-label={strings.setStart} onClick={() => set({ start: now })}>
+          ⇤ {s.start ? <span className="mono">{formatTime(s.start)}</span> : null}
         </button>
-        <button className="btn btn-small" title={strings.points} onClick={() => set({ end: now > (s.start ?? 0) ? now : undefined })}>
-          {strings.setEnd} {s.end ? formatTime(s.end) : ''}
+        <button
+          className="btn btn-small point-btn"
+          title={strings.setEnd}
+          aria-label={strings.setEnd}
+          onClick={() => set({ end: now > (s.start ?? 0) ? now : undefined })}
+        >
+          ⇥ {s.end ? <span className="mono">{formatTime(s.end)}</span> : null}
         </button>
         {(s.start || s.end) && (
           <button className="btn btn-small btn-quiet" title={strings.clearPoints} onClick={() => set({ start: undefined, end: undefined })}>
@@ -392,60 +646,44 @@ function VideoOptions(props: {
         )}
       </div>
 
-      <div className="option-cols">
-        <div className="option">
-          <span className="label-inline">{strings.whenEnds}</span>
-          <select
-            className="input select"
-            value={s.endAction ?? 'idle'}
-            onChange={(e) => set({ endAction: e.target.value as EndAction })}
-          >
-            {endActions.map((a) => (
-              <option key={a} value={a}>
-                {strings.endActions[a]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="option">
-          <span className="label-inline">{strings.soundLabel}</span>
-          <div className="volume-row">
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={s.volume ?? 1}
-              title={strings.volume}
-              onChange={(e) => set({ volume: Number(e.target.value) })}
-            />
-            <span className="mono">{Math.round((s.volume ?? 1) * 100)}%</span>
-          </div>
-          <VideoAudioOptions item={item} set={set} />
-        </div>
-
-        <div className="option">
-          <span className="label-inline">{strings.cues}</span>
-          <form
-            className="cue-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const label = cueLabel.trim() || formatTime(now)
-              set({ cues: [...cues, { time: now, label }].sort((a, b) => a.time - b.time) })
-              setCueLabel('')
-            }}
-          >
-            <input
-              className="input input-cue"
-              value={cueLabel}
-              placeholder={strings.cuePlaceholder}
-              onChange={(e) => setCueLabel(e.target.value)}
-            />
-            <button className="btn btn-small" type="submit" title={strings.addCue}>
-              + {formatTime(now)}
-            </button>
-          </form>
+      {/* One row: what happens at the end, the sound, and the cues. The whole
+          sentence of each control is in its tooltip. */}
+      <div className="video-row">
+        <select
+          className="input select end-action"
+          title={strings.whenEnds}
+          aria-label={strings.whenEnds}
+          value={s.endAction ?? 'idle'}
+          onChange={(e) => set({ endAction: e.target.value as EndAction })}
+        >
+          {endActions.map((a) => (
+            <option key={a} value={a}>
+              {strings.endActions[a]}
+            </option>
+          ))}
+        </select>
+        <span className="tool-sep" />
+        <span className="volume-row" title={strings.volume}>
+          <span className="volume-icon" aria-hidden="true">
+            🔊
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={s.volume ?? 1}
+            aria-label={strings.volume}
+            onChange={(e) => set({ volume: Number(e.target.value) })}
+          />
+          <span className="mono">{Math.round((s.volume ?? 1) * 100)}%</span>
+        </span>
+        <VideoAudioOptions item={item} set={set} />
+        <span className="tool-sep" />
+        <AddCue time={now} onAdd={(label) => set({ cues: [...cues, { time: now, label }].sort((a, b) => a.time - b.time) })} />
+      </div>
+      {cues.length > 0 && (
+        <div className="cue-list">
           {cues.map((c) => (
             <div key={c.time} className="cue-row">
               <span className="mono">{formatTime(c.time)}</span>
@@ -464,8 +702,49 @@ function VideoOptions(props: {
             </div>
           ))}
         </div>
-      </div>
+      )}
     </div>
+  )
+}
+
+/**
+ * "Add a cue": one button until it is clicked, then the name field. The name
+ * can be left empty; then the cue is called by its time.
+ */
+function AddCue({ time, onAdd }: { time: number; onAdd: (label: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [label, setLabel] = useState('')
+  if (!open)
+    return (
+      <button className="btn btn-small" title={strings.cues} onClick={() => setOpen(true)}>
+        + {strings.cues}
+      </button>
+    )
+  return (
+    <form
+      className="cue-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onAdd(label.trim() || formatTime(time))
+        setLabel('')
+        setOpen(false)
+      }}
+    >
+      <input
+        className="input input-cue"
+        value={label}
+        autoFocus
+        placeholder={strings.cuePlaceholder}
+        aria-label={strings.addCueHere}
+        onChange={(e) => setLabel(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setOpen(false)
+        }}
+      />
+      <button className="btn btn-small" type="submit" title={strings.addCue}>
+        + {formatTime(time)}
+      </button>
+    </form>
   )
 }
 
@@ -485,14 +764,22 @@ function VideoAudioOptions({ item, set }: { item: ServiceItem; set: (s: Partial<
             </option>
           ))}
       </select>
-      <label className="check">
-        <input type="checkbox" checked={!!s.fade} onChange={(e) => set({ fade: e.target.checked })} />
-        {strings.fade}
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={!!s.stopMusic} onChange={(e) => set({ stopMusic: e.target.checked })} />
-        {strings.stopMusic}
-      </label>
+      <button
+        className={s.fade ? 'chip is-on' : 'chip'}
+        title={strings.fade}
+        aria-pressed={!!s.fade}
+        onClick={() => set({ fade: !s.fade })}
+      >
+        {strings.fadeShort}
+      </button>
+      <button
+        className={s.stopMusic ? 'chip is-on' : 'chip'}
+        title={strings.stopMusic}
+        aria-pressed={!!s.stopMusic}
+        onClick={() => set({ stopMusic: !s.stopMusic })}
+      >
+        {strings.stopMusicShort}
+      </button>
     </>
   )
 }
@@ -520,19 +807,19 @@ function CountdownPreview({ state, item }: { state: ServiceState; item: ServiceI
   return (
     <section className="panel preview">
       <div className="preview-head">
-        <h2 className="label">{strings.previewLabel}</h2>
         <div className="preview-title">
-          <input
-            className="input title-input"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={() => title.trim() && title !== item.title && void api.updateItem(item.id, { title })}
-          />
+          <span className="title-row">
+            <input
+              className="input title-input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => title.trim() && title !== item.title && void api.updateItem(item.id, { title })}
+            />
+            <ItemActions item={item} />
+          </span>
         </div>
         <TargetSelect state={state} />
-        <button className="btn btn-live" onClick={() => void api.goLive(item.id)}>
-          {strings.goLive} ⏎
-        </button>
+        <GoLiveButton state={state} item={item} onGoLive={() => void api.goLive(item.id)} />
       </div>
       <PreviewStage item={item}>
         <div className="preview-box">
@@ -595,7 +882,6 @@ function CountdownPreview({ state, item }: { state: ServiceState; item: ServiceI
           </label>
         </div>
       </div>
-      <NotesAndStatus item={item} />
     </section>
   )
 }
@@ -635,16 +921,7 @@ function SlidesOptions(props: {
   const hymnTimes = item.hymn ? hymnal?.hymns.find((h) => hymnKey(h) === hymnKey(item.hymn!))?.times : undefined
   return (
     <div className="slides-options">
-      <div className="video-controls">
-        <button className="btn" disabled={page === 0} onClick={() => onPage(page - 1)}>
-          ← {strings.prevPage}
-        </button>
-        <span className="mono">{strings.pageOf(page + 1, urls.length)}</span>
-        <button className="btn" disabled={page >= urls.length - 1} onClick={() => onPage(page + 1)}>
-          {strings.nextPage} →
-        </button>
-        <span className="dim small">{strings.slidesHelp}</span>
-      </div>
+      {/* The page buttons are under the picture (PageNav); here only the pages. */}
       <div className="thumbs">
         {urls.map((url, i) => (
           <button
@@ -671,54 +948,11 @@ function SlidesOptions(props: {
         ))}
       </div>
       <SlideVideoOptions item={item} page={page} playing={props.playing} onPlay={props.onPlay} set={set} />
-      <div className="option-grid">
-        <div className="option">
-          <span className="label-inline">{strings.autoNextLabel}</span>
-          <div className="button-row tight">
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={!!s.autoAdvance}
-                onChange={(e) => set({ autoAdvance: e.target.checked ? 8 : null })}
-              />
-              {strings.autoAdvanceEvery}
-            </label>
-            <input
-              className="input input-num"
-              type="number"
-              min={1}
-              disabled={!s.autoAdvance}
-              value={s.autoAdvance ?? 8}
-              onChange={(e) => set({ autoAdvance: Math.max(1, Number(e.target.value)) })}
-            />
-            <span className="dim">s</span>
-            <label className="check">
-              <input type="checkbox" checked={!!s.loop} onChange={(e) => set({ loop: e.target.checked })} />
-              {strings.loopSlides}
-            </label>
-          </div>
-        </div>
-        {/* PowerPoint: the times of Transitions › "After" (SPEC 6, "Slide timings"). */}
-        {!item.hymn && item.pageTimings?.some((t) => t !== null) && (
-          <div className="option">
-            <span className="label-inline">{strings.slideTimingsLabel}</span>
-            <label className="check" title={strings.slideTimingsHint}>
-              <input
-                type="checkbox"
-                checked={s.slideTimings !== false}
-                disabled={!!s.autoAdvance}
-                onChange={(e) => set({ slideTimings: e.target.checked })}
-              />
-              {strings.slideTimingsUse}
-            </label>
-            {s.autoAdvance ? (
-              <span className="dim small">{strings.slideTimingsOverridden}</span>
-            ) : (
-              s.slideTimings !== false && item.showLoops && <span className="dim small">{strings.slideTimingsLoops}</span>
-            )}
-          </div>
-        )}
-      </div>
+      {/* The pages that change by themselves are in the row under the picture
+          (SlideAutoControls). Here only this note, which needs a sentence. */}
+      {s.slideTimings !== false && !s.autoAdvance && item.showLoops && (
+        <span className="dim small">{strings.slideTimingsLoops}</span>
+      )}
     </div>
   )
 }

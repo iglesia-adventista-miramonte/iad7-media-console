@@ -148,15 +148,12 @@ const en = {
 
   // Top bar: services
   serviceLabel: 'Service',
-  renameHint: 'Double-click to rename',
   renameService: 'Rename this service',
-  newService: 'New',
   elapsedHint: 'Time since the first item went live',
 
   // Start screen and presets
   startContinue: 'Continue',
   startPresets: 'Start from a preset',
-  startRecent: 'Recent services',
   startEmpty: 'Empty service',
   startSuggested: 'Suggested now',
   startLiveNow: 'On the screens now',
@@ -164,8 +161,11 @@ const en = {
   startNoPresets: 'No presets yet. Build a playlist, then click "Save as preset" in the bottom bar.',
   startScreenButton: 'Start screen',
   startScreenHint: 'Open the start screen: continue, or start from a preset',
-  saveAsPreset: 'Save as preset',
-  saveAsPresetHint: 'Save this playlist and program to use again',
+  saveAsPreset: 'Save as…',
+  saveAsPresetHint: 'Save this playlist and program as a new preset, with its own name',
+  savePreset: 'Save',
+  savePresetHint: (name: string) => `Save the playlist and the program into "${name}". Its name, days and time do not change.`,
+  presetSaved: 'Saved ✓',
   presetSaveTitle: 'Save as preset',
   presetEditTitle: 'Edit preset',
   presetSaveHelp: (n: number) => `Saves a copy of this playlist (${n} ${n === 1 ? 'item' : 'items'}) and its program times. Changes you make later in this service do not change the preset.`,
@@ -196,8 +196,9 @@ const en = {
   favorites: 'Favorites',
   removeLibraryFolder: 'Remove from the library (the files stay)',
   addLibraryFolder: 'Add library folder',
-  pastServices: 'Past services',
-  noPastServices: 'No past services yet.',
+  presetsLabel: 'Presets',
+  noPresets: 'No presets yet. "Save as…" in the bottom bar makes one.',
+  usePreset: (name: string) => `"${name}": copy its playlist to this service, then change only what is new. Folder items keep the folder; choose the file again.`,
   itemCount: (n: number) => (n === 1 ? '1 item' : `${n} items`),
   libraryHelp: 'Choose a library folder, ★ Favorites, or a past service.',
   searchLibrary: 'Search library',
@@ -228,10 +229,12 @@ const en = {
   blackShort: 'Black screen',
   countdown5: 'Countdown 5 min',
   noHotkey: 'No hotkey',
-  reuseHelp: (name: string) => `Reuse "${name}": copy its playlist to this service, then change only what is new. Folder items keep the folder; choose the file again.`,
   folderKept: 'folder: choose the file again',
   copyOrder: 'Copy playlist to this service',
-  openThisService: 'Open this service',
+  startPresetButton: 'Start a service with this preset',
+
+  // The "?" button that shows an explanation
+  infoTip: 'What is this?',
 
   // Resource folder (called "shared folder" in the code)
   sharedLabel: 'Resource folder',
@@ -330,8 +333,9 @@ const en = {
 
   // Preview panel
   previewLabel: 'Preview',
+  takeOff: 'Take off the screens',
+  takeOffHint: 'Take this item off the screens. The group goes back to its idle screen. The item stays in the list.',
   previewMuted: 'preview is muted',
-  localCopyOk: 'local copy ✓',
   playFixNote: (fix: PlayFix) =>
     [
       fix.picture && `The picture (${fix.picture}) did not play on this computer.`,
@@ -343,9 +347,12 @@ const en = {
       .join(' '),
   playFixBadge: 'playable copy',
   liveVideoError: (message: string) => `Does not play: ${message}`,
-  notes: 'Item notes',
-  notesPlaceholder: 'Notes for the team (shown on the Stage screen later)',
+  notes: 'Note for the operator',
+  addNote: 'Add a note',
+  notesHint: 'A note for you, the operator: "start at minute 2", "skip slide 3". It stays in this panel and never goes to a screen.',
+  notesPlaceholder: 'Start at minute 2, skip slide 3…',
   autoDone: 'Auto-mark done at end',
+  autoDoneHint: 'Mark this item done by itself when it ends. Click to turn it on or off.',
   points: 'Start / end',
   startPoint: 'Start point',
   endPoint: 'End point',
@@ -358,8 +365,10 @@ const en = {
   jumpPreview: 'Jump',
   jumpLive: 'Jump live',
   volume: 'Volume',
-  soundLabel: 'Sound',
   fade: 'Fade in / out 1 s',
+  fadeShort: 'Fade',
+  stopMusicShort: 'No music',
+  addCueHere: 'Add a cue',
   whenEnds: 'When it ends',
   endActions: { next: 'Go to next item', idle: 'Go to idle screen', black: 'Black screen', hold: 'Hold last frame', loop: 'Loop' } as Record<EndAction, string>,
   fitLabel: 'Fit',
@@ -369,12 +378,18 @@ const en = {
   autoNextAfter: 'Next item after',
   prevPage: 'Previous page',
   nextPage: 'Next page',
-  pageOf: (n: number, total: number) => `page ${n} of ${total}`,
-  slidesHelp: 'Click a page to preview it. Double-click: show it live. Arrow keys change the live page.',
+  pageOfShort: (n: number, total: number) => `${n} / ${total}`,
+  slidesHelp: 'Click a page to look at it. Double-click: show it live. The arrow keys change the live page, and the preview follows it.',
+  followLive: 'Back to what is live',
+  followLiveHint: 'The preview is on another page than the screens. Click to follow the screens again.',
   autoAdvanceEvery: 'Next page every',
+  autoAdvanceChip: (seconds: number) => `Next page every ${seconds} s. Click to turn it off.`,
+  autoAdvanceOff: 'Change the pages by themselves. Click to turn it on (every 8 s).',
+  loopChip: 'Loop: after the last page, start again.',
+  slideTimingsChip: 'Use the times of the presentation (PowerPoint › Transitions › After).',
+  secondsShort: 's',
   loopSlides: 'Loop (after the last page, start again)',
   slideTimingsLabel: 'PowerPoint times',
-  slideTimingsUse: 'Change the pages at the times of the presentation',
   slideTimingsHint:
     'The presentation has slide times (PowerPoint: Transitions › After). The page changes by itself after that time. A slide without a time waits for Next. Next and the arrows still change the page at any time.',
   slideTimingsOverridden: '"Next page every" is on, so it is used instead.',
@@ -703,7 +718,6 @@ const en = {
   liveBlocked: (action: string) =>
     `You can't ${action} now.\n\nSomething is on the screens (or an audio item plays), and this would stop it.\nClick "Clear all" first (or press Esc two times), then try again.`,
   liveBlockedNew: 'start a new service',
-  liveBlockedOpen: 'open another service',
   liveBlockedPreset: 'start a service from a preset',
   liveBlockedUpdate: 'restart to install the update',
   liveBlockedRemove: 'remove this item: it is on the screens',
@@ -715,12 +729,9 @@ const en = {
 
   // Top bar
   logo: 'Logo',
-  noLogoHint: 'Choose a logo in Screens › Church logo first',
-  blackAll: 'Black screen (all)',
   clearText: 'Clear text',
   clearTextShort: 'Clear text',
   textX: 'Text ✕',
-  blackOn: 'Black is ON — click to show',
   hideScreens: 'Hide screens',
   hideScreensHint:
     'Take this app off the output screens, so they show the Windows desktop (Zoom, a browser, another program). Items stay live and sound keeps playing. Click again to show the screens.',
@@ -969,7 +980,7 @@ const es: typeof en = {
   dropHere: 'Suelta para agregar a la lista',
   skippedFiles: (names: string[]) => `No agregados (tipo no admitido): ${names.join(', ')}`,
   badgeLive: 'EN VIVO',
-  badgeNext: 'SIGUIENTE',
+  badgeNext: 'SIGUE',
   copying: (fraction: number) => `copiando ${Math.round(fraction * 100)}%`,
   copyError: 'error',
   typeVideo: 'Video',
@@ -981,15 +992,12 @@ const es: typeof en = {
 
   // Top bar: services
   serviceLabel: 'Servicio',
-  renameHint: 'Doble clic para cambiar el nombre',
   renameService: 'Cambiar el nombre de este servicio',
-  newService: 'Nuevo',
   elapsedHint: 'Tiempo desde que el primer elemento salió en vivo',
 
   // Start screen and presets
   startContinue: 'Continuar',
   startPresets: 'Empezar desde un modelo',
-  startRecent: 'Servicios recientes',
   startEmpty: 'Servicio vacío',
   startSuggested: 'Sugerido ahora',
   startLiveNow: 'En las pantallas ahora',
@@ -997,8 +1005,11 @@ const es: typeof en = {
   startNoPresets: 'Todavía no hay modelos. Arma una lista y luego haz clic en "Guardar como modelo" en la barra de abajo.',
   startScreenButton: 'Pantalla de inicio',
   startScreenHint: 'Abrir la pantalla de inicio: continuar o empezar desde un modelo',
-  saveAsPreset: 'Guardar como modelo',
-  saveAsPresetHint: 'Guardar esta lista y este programa para usarlos otra vez',
+  saveAsPreset: 'Guardar como…',
+  saveAsPresetHint: 'Guardar esta lista y este programa como un modelo nuevo, con su propio nombre',
+  savePreset: 'Guardar',
+  savePresetHint: (name: string) => `Guardar la lista y el programa en «${name}». Su nombre, sus días y su hora no cambian.`,
+  presetSaved: 'Guardado ✓',
   presetSaveTitle: 'Guardar como modelo',
   presetEditTitle: 'Editar modelo',
   presetSaveHelp: (n: number) =>
@@ -1030,8 +1041,9 @@ const es: typeof en = {
   favorites: 'Favoritos',
   removeLibraryFolder: 'Quitar de la biblioteca (los archivos se quedan)',
   addLibraryFolder: 'Agregar carpeta a la biblioteca',
-  pastServices: 'Servicios anteriores',
-  noPastServices: 'Todavía no hay servicios anteriores.',
+  presetsLabel: 'Modelos',
+  noPresets: 'Todavía no hay modelos. «Guardar como…» en la barra de abajo crea uno.',
+  usePreset: (name: string) => `«${name}»: copia su lista a este servicio y cambia solo lo nuevo. Los elementos de carpeta conservan la carpeta; elige el archivo otra vez.`,
   itemCount: (n: number) => (n === 1 ? '1 elemento' : `${n} elementos`),
   libraryHelp: 'Elige una carpeta de la biblioteca, ★ Favoritos o un servicio anterior.',
   searchLibrary: 'Buscar en la biblioteca',
@@ -1062,11 +1074,12 @@ const es: typeof en = {
   blackShort: 'Pantalla negra',
   countdown5: 'Cuenta regresiva 5 min',
   noHotkey: 'Sin tecla rápida',
-  reuseHelp: (name: string) =>
-    `Reusar "${name}": copia su lista a este servicio y cambia solo lo nuevo. Los elementos de carpeta conservan la carpeta; elige el archivo otra vez.`,
   folderKept: 'carpeta: elige el archivo otra vez',
   copyOrder: 'Copiar la lista a este servicio',
-  openThisService: 'Abrir este servicio',
+  startPresetButton: 'Empezar un servicio con este modelo',
+
+  // The "?" button that shows an explanation
+  infoTip: '¿Qué es esto?',
 
   // Resource folder (called "shared folder" in the code)
   sharedLabel: 'Carpeta de recursos',
@@ -1164,8 +1177,9 @@ const es: typeof en = {
 
   // Preview panel
   previewLabel: 'Vista previa',
+  takeOff: 'Quitar de las pantallas',
+  takeOffHint: 'Quitar este elemento de las pantallas. El grupo vuelve a su pantalla de descanso. El elemento se queda en la lista.',
   previewMuted: 'la vista previa está sin sonido',
-  localCopyOk: 'copia local ✓',
   playFixNote: (fix: PlayFix) =>
     [
       fix.picture && `La imagen (${fix.picture}) no se reproducía en esta computadora.`,
@@ -1177,9 +1191,12 @@ const es: typeof en = {
       .join(' '),
   playFixBadge: 'copia reproducible',
   liveVideoError: (message: string) => `No se reproduce: ${message}`,
-  notes: 'Notas del elemento',
-  notesPlaceholder: 'Notas para el equipo (se mostrarán luego en la pantalla de Plataforma)',
+  notes: 'Nota para el operador',
+  addNote: 'Agregar una nota',
+  notesHint: 'Una nota para ti, el operador: «empezar en el minuto 2», «saltar la diapositiva 3». Se queda en este panel y nunca va a una pantalla.',
+  notesPlaceholder: 'Empezar en el minuto 2, saltar la diapositiva 3…',
   autoDone: 'Marcar como hecho al terminar',
+  autoDoneHint: 'Marcar este elemento como hecho solo, cuando termine. Clic para encenderlo o apagarlo.',
   points: 'Inicio / fin',
   startPoint: 'Punto de inicio',
   endPoint: 'Punto final',
@@ -1192,8 +1209,10 @@ const es: typeof en = {
   jumpPreview: 'Saltar',
   jumpLive: 'Saltar en vivo',
   volume: 'Volumen',
-  soundLabel: 'Sonido',
   fade: 'Fundido de entrada / salida 1 s',
+  fadeShort: 'Fundido',
+  stopMusicShort: 'Sin música',
+  addCueHere: 'Agregar una marca',
   whenEnds: 'Al terminar',
   endActions: {
     next: 'Ir al siguiente elemento',
@@ -1209,12 +1228,18 @@ const es: typeof en = {
   autoNextAfter: 'Siguiente elemento después de',
   prevPage: 'Página anterior',
   nextPage: 'Página siguiente',
-  pageOf: (n: number, total: number) => `página ${n} de ${total}`,
-  slidesHelp: 'Clic en una página para verla en la vista previa. Doble clic: mostrarla en vivo. Las flechas cambian la página en vivo.',
+  pageOfShort: (n: number, total: number) => `${n} / ${total}`,
+  slidesHelp: 'Clic en una página para verla. Doble clic: mostrarla en vivo. Las flechas cambian la página en vivo, y la vista previa la sigue.',
+  followLive: 'Volver a lo que está en vivo',
+  followLiveHint: 'La vista previa está en otra página que las pantallas. Haz clic para seguir otra vez las pantallas.',
   autoAdvanceEvery: 'Página siguiente cada',
+  autoAdvanceChip: (seconds: number) => `Página siguiente cada ${seconds} s. Clic para apagarlo.`,
+  autoAdvanceOff: 'Cambiar las páginas solas. Clic para encenderlo (cada 8 s).',
+  loopChip: 'Repetir: después de la última página, empezar otra vez.',
+  slideTimingsChip: 'Usar los tiempos de la presentación (PowerPoint › Transiciones › Después de).',
+  secondsShort: 's',
   loopSlides: 'Repetir (después de la última página, empezar otra vez)',
   slideTimingsLabel: 'Tiempos de PowerPoint',
-  slideTimingsUse: 'Cambiar las páginas con los tiempos de la presentación',
   slideTimingsHint:
     'La presentación tiene tiempos de diapositiva (PowerPoint: Transiciones › Después de). La página cambia sola después de ese tiempo. Una diapositiva sin tiempo espera a Siguiente. Siguiente y las flechas cambian la página en cualquier momento.',
   slideTimingsOverridden: '"Página siguiente cada" está activado, así que se usa ese.',
@@ -1543,7 +1568,6 @@ const es: typeof en = {
   liveBlocked: (action: string) =>
     `No se puede ${action} ahora.\n\nHay algo en las pantallas (o suena un audio) y esto lo detendría.\nPrimero haz clic en "Limpiar todo" (o pulsa Esc dos veces) y luego inténtalo otra vez.`,
   liveBlockedNew: 'empezar un servicio nuevo',
-  liveBlockedOpen: 'abrir otro servicio',
   liveBlockedPreset: 'empezar un servicio desde un modelo',
   liveBlockedUpdate: 'reiniciar para instalar la actualización',
   liveBlockedRemove: 'quitar este elemento: está en las pantallas',
@@ -1555,12 +1579,9 @@ const es: typeof en = {
 
   // Top bar
   logo: 'Logo',
-  noLogoHint: 'Primero elige un logo en Pantallas › Logo de la iglesia',
-  blackAll: 'Pantalla negra (todas)',
   clearText: 'Quitar texto',
   clearTextShort: 'Quitar texto',
   textX: 'Texto ✕',
-  blackOn: 'Negro ACTIVADO — clic para mostrar',
   hideScreens: 'Ocultar pantallas',
   hideScreensHint:
     'Quitar esta aplicación de las pantallas de salida, para que muestren el escritorio de Windows (Zoom, un navegador, otro programa). Los elementos siguen en vivo y el sonido sigue sonando. Haz clic otra vez para mostrar las pantallas.',

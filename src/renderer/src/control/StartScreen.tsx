@@ -17,7 +17,6 @@ export function StartScreen({ state, onClose }: { state: ServiceState; onClose: 
   const anyLive = state.groups.some((g) => g.live.content || g.live.text)
   // Enter must never take something off the screens, and a restart on the same day returns to the same service.
   const enterContinues = anyLive || !recommended || state.service.date === localDate(now)
-  const recent = state.services.filter((s) => s.id !== state.service.id).slice(0, 5)
 
   /** Only one choice counts, also if Enter or a button is pressed twice. */
   const leaveWith = async (open?: () => Promise<LiveBlock>, action = '') => {
@@ -92,20 +91,6 @@ export function StartScreen({ state, onClose }: { state: ServiceState; onClose: 
             })}
           </div>
         </section>
-
-        {recent.length > 0 && (
-          <section className="start-section">
-            <h2 className="label-inline">{strings.startRecent}</h2>
-            <div className="start-recent">
-              {recent.map((s) => (
-                <button key={s.id} className="start-recent-row" onClick={() => void leaveWith(() => api.openService(s.id), strings.liveBlockedOpen)}>
-                  <span>{s.name}</span>
-                  <span className="dim small">{strings.presetItems(s.items)}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
 
         <button className="btn btn-quiet start-empty" onClick={() => void leaveWith(api.newService, strings.liveBlockedNew)}>
           + {strings.startEmpty}

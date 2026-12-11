@@ -63,7 +63,7 @@ import * as clicker from './clicker'
 import { closePlayCheckWindow } from './playCheck'
 import { closeClock, defaultClockSettings, raiseClock, syncClock } from './clockWindow'
 import * as presets from './presets'
-import { createService, loadService, withUniqueName } from './serviceStore'
+import { createService, loadService, pruneServices, withUniqueName } from './serviceStore'
 import { loadSettings, saveSettings } from './settings'
 import * as textStyles from './textStyles'
 import { connectUpdater, installUpdateNow, updateStatus } from './updater'
@@ -393,34 +393,30 @@ function registerIpc(): void {
   // the screens. While something is live they do nothing and return 'live'.
   ipcMain.handle('services:new', (): LiveBlock => {
     if (svc.isLive()) return 'live'
-    openService(withUniqueName(createService(stage.programTemplate())))
+    const s = withUniqueName(createService(stage.programTemplate()))
+    openService(s)
+    pruneServices(s.id)
     return null
   })
   ipcMain.handle('presets:start', (_e, id: string): LiveBlock => {
     if (svc.isLive()) return 'live'
     const s = presets.serviceFromPreset(id)
-    if (s) openService(withUniqueName(s))
+    if (!s) return null
+    // No "(2)": a service started from a preset keeps the preset's name.
+    openService(s)
+    pruneServices(s.id)
     return null
   })
   ipcMain.handle('presets:save', (_e, info: PresetInfo) => presets.saveAsPreset(info))
+  ipcMain.handle('presets:saveNow', () => presets.saveToPreset())
+  ipcMain.handle('presets:items', (_e, id: string) => presets.presetItems(id))
+  ipcMain.handle('presets:copy', (_e, id: string) => presets.copyPresetOrder(id))
   ipcMain.handle('presets:update', (_e, id: string, info: PresetInfo) => presets.updatePreset(id, info))
   ipcMain.handle('presets:delete', (_e, id: string) => presets.deletePreset(id))
-  ipcMain.handle('services:open', (_e, id: string): LiveBlock => {
-    if (id === svc.currentServiceId()) return null
-    if (svc.isLive()) return 'live'
-    const s = loadService(id)
-    if (s) openService(s)
-    return null
-  })
   ipcMain.handle('services:rename', (_e, name: string) => svc.renameService(name))
   ipcMain.handle('program:set', (_e, parts: ProgramPart[]) => svc.setProgram(parts))
   ipcMain.handle('program:saveTemplate', () => stage.saveProgramTemplate())
   ipcMain.handle('program:useTemplate', () => stage.useProgramTemplate())
-  ipcMain.handle('services:items', (_e, id: string) => loadService(id)?.items ?? [])
-  ipcMain.handle('services:copy', (_e, id: string) => {
-    const s = loadService(id)
-    if (s) svc.copyOrder(s)
-  })
 
   // ---- Library, favorites, hotkeys ----
   ipcMain.handle('library:pick', async () => {

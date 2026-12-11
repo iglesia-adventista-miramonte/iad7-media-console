@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { CaptureSource, ContentLayer, ItemSettings, ServiceItem, ServiceState } from '../../../shared/types'
 import { strings } from '../strings'
 import { ScreenView } from '../view/ScreenView'
-import { NotesAndStatus, PreviewStage, TargetSelect } from './PreviewPanel'
+import { GoLiveButton, ItemActions, PreviewStage, TargetSelect } from './PreviewPanel'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 const noOverlays = { black: false, logo: false }
@@ -32,7 +33,10 @@ export function CaptureDialog({ onChoose, onClose }: { onChoose: (source: Captur
     >
       <div className="dialog capture-dialog" tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="dialog-head">
-          <h2 className="bible-title">{strings.captureDialogTitle}</h2>
+          <h2 className="bible-title">
+            {strings.captureDialogTitle}
+            <InfoTip text={strings.captureDialogHelp} />
+          </h2>
           <div className="spacer" />
           <button className="btn btn-small" onClick={load}>
             ↻ {strings.captureRefresh}
@@ -41,7 +45,6 @@ export function CaptureDialog({ onChoose, onClose }: { onChoose: (source: Captur
             ✕
           </button>
         </div>
-        <p className="help small">{strings.captureDialogHelp}</p>
         <div className="capture-grid">
           {sources === null && <p className="dim">{strings.captureLoading}</p>}
           {sources?.length === 0 && <p className="dim">{strings.captureNone}</p>}
@@ -70,15 +73,15 @@ export function CapturePreview({ state, item }: { state: ServiceState; item: Ser
   return (
     <section className="panel preview">
       <div className="preview-head">
-        <h2 className="label">{strings.previewLabel}</h2>
         <div className="preview-title" title={s.captureName}>
-          <span className="selected-title">{item.title}</span>
+          <span className="title-row">
+            <span className="selected-title">{item.title}</span>
+            <ItemActions item={item} />
+          </span>
           <span className="dim mono">{strings.captureFrom(s.captureName ?? '')}</span>
         </div>
         <TargetSelect state={state} />
-        <button className="btn btn-live" disabled={!s.captureId} onClick={() => void api.goLive(item.id)}>
-          {strings.goLive} ⏎
-        </button>
+        <GoLiveButton state={state} item={item} disabled={!s.captureId} onGoLive={() => void api.goLive(item.id)} />
       </div>
       <PreviewStage item={item}>
         <div className="preview-box">
@@ -111,7 +114,6 @@ export function CapturePreview({ state, item }: { state: ServiceState; item: Ser
           </div>
         </div>
       </div>
-      <NotesAndStatus item={item} />
       {choosing && (
         <CaptureDialog
           onClose={() => setChoosing(false)}

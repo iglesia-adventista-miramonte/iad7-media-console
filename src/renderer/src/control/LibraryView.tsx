@@ -3,18 +3,18 @@ import type { Favorite, ItemType, LibEntry, ServiceItem, ServiceState } from '..
 import { strings } from '../strings'
 import { warnIfLive } from './liveBlock'
 import { TypeIcon } from './OrderPanel'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
-/** What the Library tab shows: a library folder, ★ Favorites, or a past service. */
-export type LibSelection = { kind: 'folder'; root: string } | { kind: 'favorites' } | { kind: 'service'; id: string } | null
+/** What the Library tab shows: a library folder, ★ Favorites, or a preset. */
+export type LibSelection = { kind: 'folder'; root: string } | { kind: 'favorites' } | { kind: 'preset'; id: string } | null
 
 export const pathDragType = 'application/x-media-console-path'
 
-/** Left side of the Library tab: root folders, ★ Favorites, past services (SPEC 5.2). */
+/** Left side of the Library tab: root folders, ★ Favorites, presets (SPEC 5.2). */
 export function LibrarySide(props: { state: ServiceState; selection: LibSelection; onSelect: (s: LibSelection) => void }) {
   const { state, selection, onSelect } = props
-  const past = state.services.filter((s) => s.id !== state.service.id)
   return (
     <div className="lib-side">
       <span className="label">{strings.libraryFolders}</span>
@@ -41,16 +41,16 @@ export function LibrarySide(props: { state: ServiceState; selection: LibSelectio
         + {strings.addLibraryFolder}
       </button>
 
-      <span className="label lib-past-label">{strings.pastServices}</span>
-      {past.length === 0 && <span className="dim small">{strings.noPastServices}</span>}
-      {past.map((s) => (
+      <span className="label lib-past-label">{strings.presetsLabel}</span>
+      {state.presets.length === 0 && <span className="dim small">{strings.noPresets}</span>}
+      {state.presets.map((p) => (
         <button
-          key={s.id}
-          className={selection?.kind === 'service' && selection.id === s.id ? 'lib-root is-on' : 'lib-root'}
-          onClick={() => onSelect({ kind: 'service', id: s.id })}
+          key={p.id}
+          className={selection?.kind === 'preset' && selection.id === p.id ? 'lib-root is-on' : 'lib-root'}
+          onClick={() => onSelect({ kind: 'preset', id: p.id })}
         >
-          <span className="row-title">{s.name}</span>
-          <span className="dim small">{strings.itemCount(s.items)}</span>
+          <span className="row-title">{p.name}</span>
+          <span className="dim small">{strings.itemCount(p.items)}</span>
         </button>
       ))}
     </div>
@@ -62,7 +62,7 @@ export function LibraryMain(props: { state: ServiceState; selection: LibSelectio
   const { state, selection } = props
   if (!selection) return <section className="panel lib-main"><p className="help">{strings.libraryHelp}</p></section>
   if (selection.kind === 'favorites') return <FavoritesView state={state} />
-  if (selection.kind === 'service') return <PastServiceView state={state} id={selection.id} />
+  if (selection.kind === 'preset') return <PresetView state={state} id={selection.id} />
   return <FolderBrowser key={selection.root} state={state} root={selection.root} onOpenInPreview={props.onOpenInPreview} />
 }
 
@@ -276,17 +276,17 @@ function FavoriteRow({ favorite: f }: { favorite: Favorite }) {
 }
 
 /** "Reuse a past service": look at its order, then copy it to this service. */
-function PastServiceView({ state, id }: { state: ServiceState; id: string }) {
+function PresetView({ state, id }: { state: ServiceState; id: string }) {
   const [items, setItems] = useState<ServiceItem[]>([])
-  useEffect(() => void api.serviceItems(id).then(setItems), [id])
-  const summary = state.services.find((s) => s.id === id)
+  useEffect(() => void api.presetItems(id).then(setItems), [id])
+  const preset = state.presets.find((p) => p.id === id)
   return (
     <section className="panel lib-main">
       <div className="lib-toolbar">
-        <b>{summary?.name}</b>
+        <b>{preset?.name}</b>
         <span className="dim small">{strings.itemCount(items.length)}</span>
+        <InfoTip text={strings.usePreset(preset?.name ?? '')} />
       </div>
-      <p className="help">{strings.reuseHelp(summary?.name ?? '')}</p>
       <div className="past-list">
         {items.map((i) => (
           <div key={i.id} className="past-row">
@@ -297,11 +297,11 @@ function PastServiceView({ state, id }: { state: ServiceState; id: string }) {
         ))}
       </div>
       <div className="button-row">
-        <button className="btn btn-primary" disabled={items.length === 0} onClick={() => void api.copyOrderFrom(id)}>
+        <button className="btn btn-primary" disabled={items.length === 0} onClick={() => void api.copyPresetOrder(id)}>
           {strings.copyOrder}
         </button>
-        <button className="btn" onClick={async () => warnIfLive(await api.openService(id), strings.liveBlockedOpen)}>
-          {strings.openThisService}
+        <button className="btn" disabled={items.length === 0} onClick={async () => warnIfLive(await api.startPreset(id), strings.liveBlockedNew)}>
+          {strings.startPresetButton}
         </button>
       </div>
     </section>
