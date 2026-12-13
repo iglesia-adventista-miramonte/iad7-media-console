@@ -1,5 +1,9 @@
 # Changes
 
+## 2.5.1 – 2026-12-12
+
+- The Add (Agregar) menu in the playlist opens on top of the other panels again. Before, it was hidden behind them and could not be clicked.
+
 ## 2.5.0 – 2026-12-10
 
 - Presets take the place of past services. A service started from a preset has the preset's name. The new save button in the bottom bar (a floppy disk) writes the playlist and program back into that preset; "Save as…" makes a new preset. A new service starts from the start screen. "+ New" and the list of past services are gone.
