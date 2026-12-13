@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react'
+import { createPortal } from 'react-dom'
 import type { ServiceItem, ServiceState } from '../../../shared/types'
 import { formatTime, strings } from '../strings'
 import { CaptureDialog } from './CaptureItem'
@@ -174,17 +175,27 @@ function ResetProgressButton({ disabled }: { disabled: boolean }) {
 function AddMenu(props: { onFiles: () => void; onFolder: () => void; onYoutube: () => void; onCapture: () => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  // The toolbar cuts off anything past its edges (overflow: hidden), so the
+  // list is drawn in document.body, at a fixed place under the button.
+  const [place, setPlace] = useState<CSSProperties>({})
   useEffect(() => {
     if (!open) return
+    const r = box.current?.getBoundingClientRect()
+    if (r) setPlace({ top: r.bottom + 4, right: window.innerWidth - r.right })
     const close = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (!box.current?.contains(target) && !list.current?.contains(target)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const onResize = () => setOpen(false)
     document.addEventListener('mousedown', close)
     document.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onResize)
     return () => {
       document.removeEventListener('mousedown', close)
       document.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onResize)
     }
   }, [open])
 
@@ -198,26 +209,28 @@ function AddMenu(props: { onFiles: () => void; onFolder: () => void; onYoutube: 
       <button className={open ? 'tool-btn tool-btn-main is-open' : 'tool-btn tool-btn-main'} onClick={() => setOpen(!open)}>
         + {strings.addMenu} <span className="add-menu-caret">▾</span>
       </button>
-      {open && (
-        <div className="add-menu-list" role="menu">
-          <button role="menuitem" onClick={() => choose(props.onFiles)}>
-            <span>{strings.addMenuFiles}</span>
-            <span className="dim">{strings.addMenuFilesHint}</span>
-          </button>
-          <button role="menuitem" onClick={() => choose(props.onFolder)}>
-            <span>{strings.addMenuFolder}</span>
-            <span className="dim">{strings.addFolderHint}</span>
-          </button>
-          <button role="menuitem" onClick={() => choose(props.onYoutube)}>
-            <span>{strings.addMenuYoutube}</span>
-            <span className="dim">{strings.addMenuYoutubeHint}</span>
-          </button>
-          <button role="menuitem" onClick={() => choose(props.onCapture)}>
-            <span>{strings.addMenuCapture}</span>
-            <span className="dim">{strings.addMenuCaptureHint}</span>
-          </button>
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div className="add-menu-list add-menu-floating" role="menu" ref={list} style={place}>
+            <button role="menuitem" onClick={() => choose(props.onFiles)}>
+              <span>{strings.addMenuFiles}</span>
+              <span className="dim">{strings.addMenuFilesHint}</span>
+            </button>
+            <button role="menuitem" onClick={() => choose(props.onFolder)}>
+              <span>{strings.addMenuFolder}</span>
+              <span className="dim">{strings.addFolderHint}</span>
+            </button>
+            <button role="menuitem" onClick={() => choose(props.onYoutube)}>
+              <span>{strings.addMenuYoutube}</span>
+              <span className="dim">{strings.addMenuYoutubeHint}</span>
+            </button>
+            <button role="menuitem" onClick={() => choose(props.onCapture)}>
+              <span>{strings.addMenuCapture}</span>
+              <span className="dim">{strings.addMenuCaptureHint}</span>
+            </button>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }
