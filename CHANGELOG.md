@@ -1,5 +1,16 @@
 # Changes
 
+## 2.6.0 – 2026-12-21
+
+- The phone remote is made for slides now. It shows the live slide, the next slide, "3 / 12", and the notes, with big buttons for the previous and next slide always at the bottom. You can also swipe on the slide, or tap a slide in "All slides" to jump to it.
+- The remote shows the speaker notes of a PowerPoint file (.pptx), also for presentations that are already in the playlist. A− and A+ change the text size. Your own note on an item shows there too. Notes never show on the screens. PDF files have no notes.
+- "Next slide" and the "Next" of the playlist are not next to each other any more, so a wrong tap cannot start a song. On the last slide the button says "Finish", because it takes the slides off the screens.
+- The remote has three tabs: Live, Playlist and Music. It fits a phone (also on its side) and a tablet. For songs and the Bible it shows the text now and the text after it. Videos have +10 s.
+- The remote is faster: slide changes show at once, and the pictures are much smaller. After the phone sleeps it connects again by itself, and it says clearly when there is no connection.
+- Setup has a QR code for the remote: scan it with the camera of the phone and enter the PIN. Nobody has to type the address.
+- Setup shows only the address that a phone on the same Wi-Fi can open. Addresses of a VPN (Tailscale) or of virtual networks inside the computer are left out. The page is also about a third of the size, so it opens faster.
+- Fixed: while a message (a name and role, a notice) was on top of the slides, the arrow keys, the clicker and the remote could not change the slide. Now they can.
+
 ## 2.5.1 – 2026-12-12
 
 - The Add (Agregar) menu in the playlist opens on top of the other panels again. Before, it was hidden behind them and could not be clicked.
