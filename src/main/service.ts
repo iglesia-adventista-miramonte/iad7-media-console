@@ -39,6 +39,7 @@ import { refreshMedia } from './groups'
 import { findHymn, hymnAudioUrl, hymnalState, prepareOldHymn } from './hymnal'
 import { bibleOptions, shownStyle } from './textStyles'
 import { prepareFile } from './prepare'
+import { isPptx, slideNotes } from './slideVideos'
 import { saveService } from './serviceStore'
 import * as youtube from './youtube'
 import { mainStrings } from './strings'
@@ -144,7 +145,7 @@ function slideTimingsOn(item: ServiceItem): boolean {
 }
 
 /** After the last page: start again (the operator's "Repeat", or a PowerPoint show that loops). */
-function slidesLoop(item: ServiceItem): boolean {
+export function slidesLoop(item: ServiceItem): boolean {
   return !!item.settings.loop || (slideTimingsOn(item) && !!item.showLoops)
 }
 
@@ -265,6 +266,13 @@ function restoreItem(item: ServiceItem): void {
   const pagesMissing = item.type === 'slides' && !item.pageUrls?.length
   if (item.cache !== 'ready' || !item.localCopyPath || !existsSync(item.localCopyPath) || pagesMissing) startCopy(item)
   else if (item.type !== 'slides') item.url = mediaUrl(item.localCopyPath)
+  // Made ready by a version of the app that did not read the speaker notes yet.
+  else if (!item.pageNotes && isPptx(item.localCopyPath)) {
+    void slideNotes(item.localCopyPath, item.pageUrls!.length).then((notes) => {
+      item.pageNotes = notes
+      changed({ outputs: false })
+    })
+  }
 }
 
 export function groupLive(groupId: string): GroupLive {
@@ -752,7 +760,7 @@ function updateStatuses(before: Set<string>, markDone: boolean): void {
   }
 }
 
-function targetGroupIds(t: Target = target): string[] {
+export function targetGroupIds(t: Target = target): string[] {
   const groups = getGroups()
   if (t !== 'all') return groups.filter((g) => g.id === t).map((g) => g.id)
   // "All" means the groups that have screens (or all groups, if none has one yet).
@@ -893,12 +901,18 @@ function stepTake(t: number, delta: number, atEnd: 'next' | 'idle' = 'next'): vo
   changed({ save: false })
 }
 
+/** A message (name and role, a notice) has no pages: ← → keep changing the slides under it. */
+export function textSteps(text: TextLayer): boolean {
+  return !!text.itemId || !!text.ref || text.screens.length > 1
+}
+
 /** ← → keys: change the Bible screen, or the page of the slides, live in the target. */
 export function pageStep(delta: number): void {
   const textTakes = new Set(
     targetGroupIds()
-      .map((id) => groupLive(id).text?.take)
-      .filter((t): t is number => t !== undefined)
+      .map((id) => groupLive(id).text)
+      .filter((t) => t && textSteps(t))
+      .map((t) => t!.take)
   )
   if (textTakes.size) {
     for (const t of textTakes) stepText(t, delta)

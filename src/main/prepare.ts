@@ -4,7 +4,7 @@ import { readTextFile } from './fileText'
 import { renderPdfPages } from './pdfPages'
 import { ensurePlayable } from './playCheck'
 import { convertToPdf } from './pptx'
-import { slideShow } from './slideVideos'
+import { isPptx, slideShow } from './slideVideos'
 
 /**
  * Make a file ready to show: copy it to the local cache, then (by type)
@@ -20,6 +20,7 @@ export interface Prepared {
   pageTexts?: string[]
   pageVideos?: PageVideo[]
   pageTimings?: (number | null)[]
+  pageNotes?: string[]
   showLoops?: boolean
   stanzas?: string[]
   playFix?: PlayFix
@@ -56,9 +57,8 @@ export async function prepareFile(
     onState('rendering', 0)
     const pages = await renderPdfPages(pdf, (f) => onState('rendering', f))
     // PowerPoint: the PDF has only still pictures of the videos; get the videos too.
-    const isPptx = /\.(pptx|ppsx|pptm|ppsm)$/i.test(cached)
-    if (isPptx) onState('converting')
-    const show = isPptx ? await slideShow(cached, path, pages.pageUrls.length) : null
+    if (isPptx(cached)) onState('converting')
+    const show = isPptx(cached) ? await slideShow(cached, path, pages.pageUrls.length) : null
     return {
       localCopyPath: cached,
       url: pages.pageUrls[0],
@@ -67,6 +67,8 @@ export async function prepareFile(
       // Also when there are none now, so videos or times from an older version of the file do not stay.
       pageVideos: show?.pageVideos.length ? show.pageVideos : undefined,
       pageTimings: show?.pageTimings.length ? show.pageTimings : undefined,
+      // An empty list says "read, and there are none".
+      pageNotes: show?.pageNotes,
       showLoops: show?.pageTimings.length ? show.loops : undefined
     }
   }

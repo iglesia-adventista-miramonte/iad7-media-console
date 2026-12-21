@@ -165,6 +165,10 @@ function runRemoteCommand(cmd: RemoteCommand): void {
       return svc.setTarget(cmd.target)
     case 'pageStep':
       return svc.pageStep(cmd.delta)
+    case 'showPage':
+      // Only slides that are live: a phone with an old picture must not start them again.
+      if (svc.serviceState().groups.some((g) => g.live.content?.itemId === cmd.itemId)) svc.showPage(cmd.itemId, cmd.page)
+      return
     case 'clear':
       return svc.clear(cmd.groupId)
     case 'clearText':
@@ -871,7 +875,8 @@ if (!app.requestSingleInstanceLock()) {
     if (controlWindow) clicker.startClicker(controlWindow)
     syncOutputs()
     remote.connectRemote(settings, {
-      state: () => remote.buildRemoteState(svc.serviceState(), audio.audioState(), svc.findItem, svc.isReady, settings.language ?? 'es'),
+      state: () => remote.buildRemoteState(svc.serviceState(), audio.audioState(), svc, settings.language ?? 'es'),
+      pages: (itemId) => svc.findItem(itemId)?.pageUrls ?? [],
       run: runRemoteCommand,
       onStatus: (status) => controlWindow?.webContents.send('remote:changed', status)
     })

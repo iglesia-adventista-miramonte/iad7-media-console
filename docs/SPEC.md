@@ -549,7 +549,7 @@ See `docs/design/Preview-*.dc.html`.
 
 ## 7. Stage screen (participant monitor)
 
-It never shows the item notes: those are for the operator (5.3). To say
+It never shows the item notes or the speaker notes of a PowerPoint: those are for the operator (5.3). To say
 something to the people on the platform, use a Stage tab message.
 
 - Large clock.
@@ -638,8 +638,11 @@ app is installed on the remote device.
 - Off by default. A switch turns it on.
 - A PIN of 4 to 8 digits. The app makes a random 4-digit PIN the first time.
   Changing the PIN signs out all remotes.
-- The section shows the address to open (for example
-  `http://192.168.1.20:5050`) and how many remotes are connected.
+- The section shows a QR code to scan with the phone (it has the address, not the
+  PIN), and the address to open (for example
+  `http://192.168.1.20:5050`) and how many remotes are connected. Addresses of
+  a VPN or of virtual networks (WSL, virtual machines) are left out, because a
+  phone on the Wi-Fi cannot open them. They show only when there is no other.
 - Port 5050 by default. If the port is in use, the section shows an error.
 - The first time, Windows asks to allow the app through the firewall. Choose
   "Private networks".
@@ -652,17 +655,34 @@ app is installed on the remote device.
   change files, settings or the order.
 
 **What the remote shows**
-- The service name, the order (with LIVE and NEXT marks), and what each group
-  shows now: the title, the slide picture, and the video time.
+- Three tabs: Live, Playlist and Music.
+- Live tab, for the group in the target that shows slides or text: the slide,
+  "3 / 12", a small picture of the next slide, and the notes. For Bible and
+  song text: the text now and the text after it. A bar at the bottom, always in
+  reach of the thumb, has the previous and next slide buttons.
+- **Notes:** the speaker notes of the slide, from the PowerPoint file (.pptx;
+  a PDF and an old .ppt have none), and the operator's note on the item (5.3).
+  A− and A+ change the text size; the device remembers it. Both kinds of notes
+  show only on the remote (and the operator's note in the preview), never on a
+  screen.
+- The order (with LIVE and NEXT marks and the operator's note), and what each
+  other group shows now: the title, the slide picture, and the video time.
 - The background music: track, playing or paused.
-- A dot that shows if the remote is connected to the app.
+- A dot that shows if the remote is connected to the app. Without a connection
+  the buttons are off and a message says so. After the phone sleeps, the page
+  connects again by itself.
 
 **What the remote can do**
 - Next, Previous.
 - Go live with an item (tap the item, then "Go live"), to the target chosen
   on the remote (All or one group).
-- Slides and Bible/song text: previous and next page.
-- Video: play, pause, back 10 s.
+- Slides and Bible/song text: previous and next page, with the buttons, with a
+  swipe on the slide, or with the arrow keys on a computer. On the last slide
+  the button says "Finish", because it takes the slides off the screens. A swipe
+  never does that. These controls do not start the next item: only "Next" of
+  the playlist does.
+- "All slides": small pictures of all slides; tap one to show it.
+- Video: play, pause, back and forward 10 s.
 - Clear a group. Black screen and Logo on and off. Clear text.
 - Background music: play, pause, next, fade out.
 
@@ -675,7 +695,11 @@ main computer.
   (built by Vite as `remote.html`; in dev mode the request goes to the Vite
   dev server). `POST /api/login`, `POST /api/command`, `GET /api/events`
   (Server-Sent Events with the remote state, at most about 4 times a second),
-  `GET /media/…` (pictures from the media cache).
+  `GET /api/pages?item=…` (the pictures of all slides of an item),
+  `GET /media/…` (pictures from the media cache; with `?w=320` or `?w=1080` a
+  small JPEG, because the page pictures are too big for a phone on slow Wi-Fi).
+- The first change is sent at once, the next ones at most every 250 ms. A small
+  "ping" event every 10 s lets the page see that the connection still works.
 - The commands call the same functions as the control window, so the control
   window and the remote always show the same state.
 

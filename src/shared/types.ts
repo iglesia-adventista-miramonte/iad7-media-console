@@ -359,6 +359,8 @@ export interface UpdateStatus {
 export interface RemoteGroup {
   id: string
   name: string
+  /** "Next slide" and "Go live" act on this group (it is in the target). */
+  inTarget: boolean
   content: {
     itemId: string
     title: string
@@ -370,14 +372,31 @@ export interface RemoteGroup {
     pageCount?: number
     /** A picture of what shows (image, or slide page), as a /media/… URL. */
     pictureUrl?: string
+    /** Slides: the picture of the next page. Not set on the last page (unless the slides loop). */
+    nextPictureUrl?: string
+    /** Slides, last page only: what "next" does there. */
+    atEnd?: 'loop' | 'stay' | 'clear'
+    /** Slides: the speaker notes of this page (PowerPoint). */
+    speakerNotes?: string
+    /** The operator's note on this item. */
+    note?: string
   } | null
-  text: { title: string; index: number; count: number } | null
+  text: {
+    title: string
+    index: number
+    count: number
+    /** The text on the screen now, and the one after it. */
+    now: string
+    next?: string
+    /** "Next" and "Previous" page change this text (not for a message). */
+    steps: boolean
+  } | null
 }
 
 /** Everything the remote page shows (a small part of the service state). */
 export interface RemoteState {
   serviceName: string
-  items: { id: string; title: string; type: ItemType; status: ItemStatus; ready: boolean }[]
+  items: { id: string; title: string; type: ItemType; status: ItemStatus; ready: boolean; note?: string }[]
   nextItemId: string | null
   target: Target
   groups: RemoteGroup[]
@@ -398,6 +417,7 @@ export type RemoteCommand =
   | { name: 'goLive'; itemId: string }
   | { name: 'setTarget'; target: Target }
   | { name: 'pageStep'; delta: 1 | -1 }
+  | { name: 'showPage'; itemId: string; page: number }
   | { name: 'clear'; groupId?: string }
   | { name: 'clearText' }
   | { name: 'overlay'; overlay: keyof Overlays; on: boolean }
@@ -830,7 +850,7 @@ export interface ServiceItem {
   width?: number
   height?: number
   /** A note for the operator of this app ("start at minute 2", "skip slide 3").
-   *  It is shown in the preview panel only; it never goes to a screen. */
+   *  It is shown in the preview panel and on the remote; it never goes to a screen. */
   notes?: string
   settings: ItemSettings
   /** Slides: one picture per page (media:// URLs), and the text of each page. */
@@ -843,6 +863,11 @@ export interface ServiceItem {
    * click), from Transitions › "After" (SPEC 6, "Slide timings").
    */
   pageTimings?: (number | null)[]
+  /**
+   * PowerPoint: the speaker notes, per page ('' = none; an empty list = no
+   * notes at all). Only the remote control shows them. Not set: not read yet.
+   */
+  pageNotes?: string[]
   /** PowerPoint with slide timings: the show loops ("Loop continuously until Esc"). */
   showLoops?: boolean
   /** Bible: the passage. */

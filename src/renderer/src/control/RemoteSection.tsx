@@ -1,9 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { RemoteStatus } from '../../../shared/types'
 import { strings } from '../strings'
 import { InfoTip } from './InfoTip'
+import { qrCode } from './qr'
 
 const api = window.mediaConsole
+
+/** The address as a QR code for the camera of a phone. The PIN is not in it. */
+function AddressQr({ address }: { address: string }) {
+  const code = useMemo(() => qrCode(address), [address])
+  // A light border of 4 squares: readers need it.
+  const full = code.length + 8
+  const squares = code.flatMap((row, y) => row.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : ''))).join('')
+  return (
+    <svg className="remote-qr" viewBox={`0 0 ${full} ${full}`} role="img" aria-label={strings.remoteQr(address)} shapeRendering="crispEdges">
+      <rect width={full} height={full} fill="#fff" />
+      <path d={squares} fill="#000" />
+    </svg>
+  )
+}
 
 /** Screens page: turn the remote control on or off, set the PIN, and show the address to open (SPEC section 11). */
 export function RemoteSection() {
@@ -84,11 +99,15 @@ export function RemoteSection() {
         <div className="remote-info">
           <div className="dim small">{strings.remoteAddresses}</div>
           {status.addresses.length ? (
-            status.addresses.map((a) => (
-              <div key={a} className="mono remote-address">
-                {a}
-              </div>
-            ))
+            <div className="remote-addresses">
+              {status.addresses.map((a) => (
+                <div key={a} className="remote-address">
+                  <AddressQr address={a} />
+                  <span className="mono">{a}</span>
+                </div>
+              ))}
+              <p className="dim small remote-scan">{strings.remoteScan}</p>
+            </div>
           ) : (
             <div className="warn small">{strings.remoteNoAddress}</div>
           )}

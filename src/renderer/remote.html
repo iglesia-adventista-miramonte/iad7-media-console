@@ -8,10 +8,19 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'"
     />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <style>
+      html {
+        background: #101215;
+      }
+    </style>
     <title>Media Console Remote</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the page is loaded, so a slow phone does not show an empty screen. -->
+    <div id="root"><p style="margin: 0; padding: 40vh 16px 0; text-align: center; color: #9aa0a8; font: 18px system-ui">Media Console…</p></div>
     <script type="module" src="./src/remote/main.tsx"></script>
   </body>
 </html>
