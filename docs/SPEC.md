@@ -430,6 +430,15 @@ See `docs/design/Preview-*.dc.html`.
     the app) makes a playable copy in the media cache: H.264 picture and AAC
     sound. When only the sound does not play, the picture is copied as it is
     (fast). The row shows the progress. The original file does not change.
+  - When the player cannot open the file at all, but ffmpeg sees a picture
+    and a sound in formats the player knows (H.264, VP8, VP9, AV1; AAC, MP3,
+    Opus, Vorbis, FLAC), only the kind of file is wrong: for example an
+    MPEG-TS file (from a TV recorder or some editors) named .mp4, which VLC
+    plays but Chromium cannot open. Then the picture and the sound are first
+    copied as they are into an MP4 file (a few seconds, no loss), and that
+    copy is tried in the player. Only if it still does not play are the
+    picture and the sound made again. The preview says "The screens cannot
+    open this kind of file (mpegts)…".
   - The preview then says what did not play and its format, and the player's
     message; the info line shows "playable copy".
   - The result is saved next to the cached file, so a video is tried only once.

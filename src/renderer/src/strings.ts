@@ -334,9 +334,12 @@ const en = {
   localCopyOk: 'local copy ✓',
   playFixNote: (fix: PlayFix) =>
     [
+      fix.container &&
+        `The screens cannot open this kind of file (${fix.container}), even if its name ends in .mp4. The app put the same picture and sound in an MP4 file (no loss) and plays that.`,
       fix.picture && `The picture (${fix.picture}) did not play on this computer.`,
       fix.sound && `The sound (${fix.sound}) did not play on this computer.`,
-      'The app made a playable copy (H.264 and AAC) and plays that. The original file did not change.',
+      !fix.container && 'The app made a playable copy (H.264 and AAC) and plays that.',
+      'The original file did not change.',
       fix.message && `Player message: ${fix.message}`
     ]
       .filter(Boolean)
@@ -1168,9 +1171,12 @@ const es: typeof en = {
   localCopyOk: 'copia local ✓',
   playFixNote: (fix: PlayFix) =>
     [
+      fix.container &&
+        `Las pantallas no pueden abrir este tipo de archivo (${fix.container}), aunque su nombre termine en .mp4. La aplicación puso la misma imagen y el mismo sonido en un archivo MP4 (sin pérdida) y reproduce ese.`,
       fix.picture && `La imagen (${fix.picture}) no se reproducía en esta computadora.`,
       fix.sound && `El sonido (${fix.sound}) no se reproducía en esta computadora.`,
-      'La aplicación creó una copia reproducible (H.264 y AAC) y reproduce esa copia. El archivo original no cambió.',
+      !fix.container && 'La aplicación creó una copia reproducible (H.264 y AAC) y reproduce esa copia.',
+      'El archivo original no cambió.',
       fix.message && `Mensaje del reproductor: ${fix.message}`
     ]
       .filter(Boolean)

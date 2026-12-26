@@ -1034,6 +1034,12 @@ export interface PlayCheckResult {
 
 /** What did not play in a video file, before the app made a playable copy. */
 export interface PlayFix {
+  /**
+   * The kind of file could not be opened, but its picture and sound can play
+   * (for example an MPEG-TS file named .mp4): its kind, as ffmpeg names it
+   * ("mpegts"). The copy has the same picture and sound in an MP4 file.
+   */
+  container?: string
   /** The picture did not play: its format, as ffmpeg names it (for example "hevc Main 10"). */
   picture?: string
   /** The sound did not play: its format (for example "ac3"). */

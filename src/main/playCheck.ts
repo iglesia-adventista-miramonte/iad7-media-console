@@ -18,11 +18,16 @@ import { ffmpegPath } from './youtube'
  * same player as the screens. Only when the picture or the sound does not
  * play, ffmpeg makes a playable copy (H.264 picture, AAC sound). When only the
  * sound does not play, the picture is copied as it is, which is fast.
+ * When the player cannot open the file at all, but its picture and sound are
+ * formats the player knows (for example an MPEG-TS file named .mp4), both are
+ * first copied as they are into an MP4 file: fast, and with no loss.
  * The result is saved next to the cached file, so it is not tried again.
  */
 
 /** What ffmpeg says about a file. */
 interface Probe {
+  /** The kind of file, for example "mpegts" or "mov,mp4,m4a,3gp,3g2,mj2". */
+  container?: string
   /** For example "hevc Main 10". */
   video?: string
   audio?: string
@@ -50,7 +55,8 @@ function probe(ffmpeg: string, file: string): Promise<Probe> {
         // Keep the name and the profile; leave out the "(hvc1 / 0x…)" tag.
         return m
           ? m[1]
-              .replace(/\s*\([^()]{1,8} \/ 0x[0-9a-f]+\)/i, '')
+              // The tag: "(hvc1 / 0x31637668)", or "([27][0][0][0] / 0x001B)" in an MPEG-TS file.
+              .replace(/\s*\([^()]{1,24} \/ 0x[0-9a-f]+\)/i, '')
               .replace(/[()]/g, '')
               .trim()
           : undefined
@@ -59,7 +65,8 @@ function probe(ffmpeg: string, file: string): Promise<Probe> {
       const duration = d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : 0
       // A cover picture (attached_pic) in a music file is not a video.
       const video = /Video: [^\n]*\(attached pic\)/.test(text) ? undefined : stream('Video')
-      done({ video, audio: stream('Audio'), duration })
+      const container = /Input #0, (.+?), from /.exec(text)?.[1]
+      done({ container, video, audio: stream('Audio'), duration })
     })
   })
 }
@@ -128,10 +135,26 @@ export function closePlayCheckWindow(): void {
 
 // ---- Making a playable copy ----
 
-/** Convert with ffmpeg; `onProgress` gets 0..1. */
-function convert(ffmpeg: string, input: string, output: string, fix: PlayFix, duration: number, onProgress: (f: number) => void): Promise<void> {
+/** Picture and sound formats the player (Chromium) plays, by the first word of ffmpeg's name. */
+const playableVideo = new Set(['h264', 'vp8', 'vp9', 'av1'])
+const playableAudio = new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac'])
+const formatName = (format: string | undefined) => format?.split(/\s/)[0].toLowerCase() ?? ''
+
+/**
+ * Convert with ffmpeg; `onProgress` gets 0..1. `fix` says what to make again;
+ * 'copy' copies the picture and the sound as they are into an MP4 file.
+ */
+function convert(
+  ffmpeg: string,
+  input: string,
+  output: string,
+  fix: PlayFix | 'copy',
+  duration: number,
+  onProgress: (f: number) => void
+): Promise<void> {
   const tmp = `${output}.part.mp4`
-  const video = fix.picture ? ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p'] : ['-c:v', 'copy']
+  const video = fix !== 'copy' && fix.picture ? ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p'] : ['-c:v', 'copy']
+  const audio = fix === 'copy' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k', '-ac', '2']
   const args = [
     '-y',
     '-hide_banner',
@@ -146,12 +169,7 @@ function convert(ffmpeg: string, input: string, output: string, fix: PlayFix, du
     '-map',
     '0:a:0?',
     ...video,
-    '-c:a',
-    'aac',
-    '-b:a',
-    '192k',
-    '-ac',
-    '2',
+    ...audio,
     '-movflags',
     '+faststart',
     tmp
@@ -179,6 +197,7 @@ function convert(ffmpeg: string, input: string, output: string, fix: PlayFix, du
 /** The text for the row when a video does not play and no copy could be made. */
 function reason(fix: PlayFix): string {
   const parts: string[] = []
+  if (fix.container) parts.push(mainStrings.fileKindDoesNotPlay(fix.container))
   if (fix.picture) parts.push(mainStrings.pictureDoesNotPlay(fix.picture))
   if (fix.sound) parts.push(mainStrings.soundDoesNotPlay(fix.sound))
   if (fix.message) parts.push(`(${fix.message})`)
@@ -220,6 +239,29 @@ export async function ensurePlayable(
   // The player failed but ffmpeg sees no picture: say what the player said.
   if (r.error && !info.video && !info.audio) throw new Error(mainStrings.mediaNotReadable(r.error))
   if (r.error) fix.message = r.error
+
+  // The player could not open the file, but its picture and sound are formats it plays: only the
+  // kind of file is the problem (for example MPEG-TS named .mp4). Copy both into an MP4 file
+  // as they are (seconds, no loss) and try that copy. If it still does not play, make them again.
+  const pictureOk = !info.video || playableVideo.has(formatName(info.video))
+  const soundOk = !info.audio || playableAudio.has(formatName(info.audio))
+  if (r.error && pictureOk && soundOk) {
+    // The player's message adds nothing here (it says only that it could not open the file).
+    const copyFix: PlayFix = { container: info.container ?? '?' }
+    onState('converting', 0)
+    try {
+      await convert(ffmpeg, cached, playable, 'copy', info.duration, (f) => onState('converting', f))
+      onState('checking')
+      const again = await tryInPlayer(mediaUrl(playable))
+      if (!again.error && (!info.video || (again.width && again.frames)) && (!info.audio || again.audioBytes !== 0)) {
+        writeFileSync(savedPath, JSON.stringify({ ok: false, fix: copyFix } satisfies Saved))
+        return { file: playable, fix: copyFix }
+      }
+    } catch {
+      // The copy failed: make the picture and the sound again below.
+    }
+    await rm(playable, { force: true })
+  }
 
   if (!fix.picture && !fix.sound) {
     writeFileSync(savedPath, JSON.stringify({ ok: true } satisfies Saved))
