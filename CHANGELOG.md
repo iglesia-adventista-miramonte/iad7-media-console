@@ -1,5 +1,11 @@
 # Changes
 
+## 2.7.0 – 2026-12-26
+
+- New: the Bible verse in vMix, for the live stream. It shows as a bar over the camera, or full screen, with a transparent background. The main screen in the church still shows the verse full screen. Turn it on in Setup → "Bible for the live stream (vMix)", copy the two addresses, and add each one in vMix as a "Web Browser" input (1920 × 1080). No NDI and no other program is needed. The bar shows only while there is a verse, so it can stay on in an overlay channel. Open Media Console before vMix.
+- "Edit the look…" changes the text for the stream, separately for the bar and for full screen: letter type, size, colors, alignment, shadow, reference, background and its opacity, and for the bar its place, width and round corners. The changes show in vMix at once. The text on the church screens keeps its own look.
+- Songs and typed text can go to vMix too (an option, off at first).
+
 ## 2.6.1 – 2026-12-26
 
 - Videos that are a different kind of file inside, even with a name that ends in .mp4 (for example an MPEG-TS file from a TV recorder or an editing program, which VLC plays), now get ready in a few seconds and with no quality loss. The app copies the same picture and sound into a real MP4 file, checks that it plays, and plays that copy. Before, it made the whole video again, which took minutes on a slow computer. The preview says "The screens cannot open this kind of file (mpegts)…". The original file does not change.
