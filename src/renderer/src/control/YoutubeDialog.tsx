@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { YoutubeChoices, YoutubeInfo, YoutubeMode } from '../../../shared/types'
 import { formatTime, strings } from '../strings'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -92,7 +93,10 @@ export function YoutubeDialog({ onClose, onAdded }: { onClose: () => void; onAdd
     >
       <form className="dialog yt-dialog" tabIndex={-1} onClick={(e) => e.stopPropagation()} onSubmit={(e) => void submit(e)}>
         <div className="dialog-head">
-          <h2 className="bible-title">{strings.ytTitle}</h2>
+          <h2 className="bible-title">
+            {strings.ytTitle}
+            <InfoTip text={`${mode === 'stream' ? strings.ytStreamHelp : strings.ytHelp} ${strings.ytRights}`} />
+          </h2>
           <div className="spacer" />
           <button type="button" className="btn btn-small btn-quiet" onClick={onClose}>
             ✕
@@ -181,9 +185,6 @@ export function YoutubeDialog({ onClose, onAdded }: { onClose: () => void; onAdd
                 </div>
               </div>
             )}
-            <p className="help small">
-              {mode === 'stream' ? strings.ytStreamHelp : strings.ytHelp} {strings.ytRights}
-            </p>
           </>
         )}
 

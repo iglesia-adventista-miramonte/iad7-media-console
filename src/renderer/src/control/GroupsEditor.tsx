@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GroupConfig, IdleKind, ScreensState } from '../../../shared/types'
 import { strings } from '../strings'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -33,12 +34,14 @@ export function GroupsEditor({ state }: { state: ScreensState }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2 className="label">{strings.groupsLabel}</h2>
+        <h2 className="label">
+          {strings.groupsLabel}
+          <InfoTip text={strings.groupsHelp} />
+        </h2>
         <button className="btn" onClick={addGroup}>
           + {strings.addGroup}
         </button>
       </div>
-      <p className="help">{strings.groupsHelp}</p>
 
       <div className="group-list">
         {state.groups.map((g) => (

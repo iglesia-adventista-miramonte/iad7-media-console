@@ -3,7 +3,6 @@ import type { ServiceState } from '../../../shared/types'
 import { strings } from '../strings'
 import { formatClock, formatCountdown, useNow } from '../view/clock'
 import { PresetDialog } from './PresetDialog'
-import { warnIfLive } from './liveBlock'
 
 const api = window.mediaConsole
 
@@ -21,12 +20,48 @@ export function ServiceClock({ state }: { state: ServiceState }) {
   )
 }
 
-/** Bottom bar (SPEC 5.6): the loaded service, with rename, "+ New", presets and the start screen. */
+/** The save button: a floppy disk, the usual picture for "save". */
+function SaveIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+      <path
+        d="M2.65 2.15h8.1L13.85 5.25v8.1a.5.5 0 0 1-.5.5H2.65a.5.5 0 0 1-.5-.5V2.65a.5.5 0 0 1 .5-.5Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+      />
+      <path d="M5 2.65v3.2h5V2.65M4.5 13.85V9.4h7v4.45" fill="none" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  )
+}
+
+/**
+ * Bottom bar (SPEC 5.6): the name of this service, a save button, "Save as…"
+ * and the start screen.
+ *
+ * A service started from a preset has the name of that preset, so the name is
+ * written once: the save button writes the changes back into it, the way Word
+ * saves into the file it opened. "Save as…" makes a new preset. New services
+ * are started from the start screen.
+ *
+ * Past services are not here: the app keeps what the operator saves, which are
+ * the presets.
+ */
 export function ServiceBar({ state, onOpenStart }: { state: ServiceState; onOpenStart: () => void }) {
   const [editing, setEditing] = useState(false)
   const [savingPreset, setSavingPreset] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [name, setName] = useState(state.service.name)
   useEffect(() => setName(state.service.name), [state.service.name])
+  // "Saved ✓" for a moment, so a click on Save shows that it did something.
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(false), 2000)
+    return () => clearTimeout(timer)
+  }, [saved])
+
+  const preset = state.presets.find((p) => p.id === state.service.presetId)
+  const empty = state.service.items.length === 0
 
   const save = () => {
     setEditing(false)
@@ -49,31 +84,27 @@ export function ServiceBar({ state, onOpenStart }: { state: ServiceState; onOpen
           }}
         />
       ) : (
-        <select
-          className="input select service-select"
-          value={state.service.id}
-          onChange={async (e) => warnIfLive(await api.openService(e.target.value), strings.liveBlockedOpen)}
-          onDoubleClick={() => setEditing(true)}
-          title={strings.renameHint}
-        >
-          {/* The current service is always in the list, also before its first save. */}
-          {!state.services.some((s) => s.id === state.service.id) && <option value={state.service.id}>{state.service.name}</option>}
-          {state.services.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+        <button className="service-name" title={strings.renameService} onClick={() => setEditing(true)}>
+          {state.service.name}
+        </button>
       )}
-      <button className="btn btn-small btn-quiet" title={strings.renameService} onClick={() => setEditing(true)}>
-        ✎
-      </button>
-      <button className="btn btn-small btn-quiet" onClick={async () => warnIfLive(await api.newService(), strings.liveBlockedNew)}>
-        + {strings.newService}
-      </button>
-      <button className="btn btn-small btn-quiet" title={strings.saveAsPresetHint} disabled={state.service.items.length === 0} onClick={() => setSavingPreset(true)}>
+      {preset && (
+        <button
+          className={saved ? 'icon-btn is-saved' : 'icon-btn'}
+          title={saved ? strings.presetSaved : strings.savePresetHint(preset.name)}
+          aria-label={strings.savePreset}
+          disabled={empty}
+          onClick={async () => {
+            if (await api.savePreset()) setSaved(true)
+          }}
+        >
+          {saved ? '✓' : <SaveIcon />}
+        </button>
+      )}
+      <button className="btn btn-small btn-quiet" title={strings.saveAsPresetHint} disabled={empty} onClick={() => setSavingPreset(true)}>
         {strings.saveAsPreset}
       </button>
+      <span className="tool-sep" />
       <button className="btn btn-small btn-quiet" title={strings.startScreenHint} onClick={onOpenStart}>
         {strings.startScreenButton}
       </button>

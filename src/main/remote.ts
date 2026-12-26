@@ -1,8 +1,10 @@
+import { nativeImage } from 'electron'
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { basename, extname, join, relative, resolve } from 'node:path'
+import { createGzip, gzipSync } from 'node:zlib'
 import type {
   Language,
   AudioState,
@@ -13,7 +15,9 @@ import type {
   RemoteStatus,
   ServiceItem,
   ServiceState,
-  Settings
+  Settings,
+  Target,
+  TextLayer
 } from '../shared/types'
 import { hymnalFile } from './hymnal'
 import { cacheFile, mimeType } from './protocol'
@@ -25,6 +29,8 @@ import { saveSettings } from './settings'
 let settings: Settings
 let hooks: {
   state: () => RemoteState
+  /** The pictures (media:// URLs) of all pages of a slides item. */
+  pages: (itemId: string) => string[]
   run: (cmd: RemoteCommand) => void
   onStatus: (status: RemoteStatus) => void
 }
@@ -71,12 +77,24 @@ export function connectRemote(s: Settings, h: typeof hooks): void {
   if (remoteSettings().enabled) start()
 }
 
+/** Networks that only exist inside this computer (WSL, virtual machines) or a VPN: a phone on the Wi-Fi cannot use them. */
+const virtualNetwork = /vEthernet|WSL|Hyper-V|VirtualBox|VMware|Docker|Tailscale|ZeroTier|WireGuard|VPN|Bluetooth|^(utun|tun|tap|veth|virbr|br-)/i
+
+/** The IPv4 addresses that a phone on the same network can open. Only when there are none: the virtual ones. */
+function networkAddresses(): string[] {
+  const all = Object.entries(networkInterfaces()).flatMap(([name, list]) =>
+    (list ?? [])
+      // 169.254.… = the network card got no address.
+      .filter((a) => a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.'))
+      .map((a) => ({ name, address: a.address }))
+  )
+  const real = all.filter((a) => !virtualNetwork.test(a.name))
+  return (real.length ? real : all).map((a) => a.address)
+}
+
 export function remoteStatus(): RemoteStatus {
   const r = remoteSettings()
-  const addresses = Object.values(networkInterfaces())
-    .flat()
-    .filter((a) => a && a.family === 'IPv4' && !a.internal)
-    .map((a) => `http://${a!.address}:${r.port}`)
+  const addresses = networkAddresses().map((a) => `http://${a}:${r.port}`)
   return { ...r, addresses, clients: clients.size, error }
 }
 
@@ -145,8 +163,13 @@ function signOutAll(): void {
 
 let timer: ReturnType<typeof setTimeout> | null = null
 let lastJson = ''
+let lastSent = 0
 
-/** Call after any change of the service or the audio. Sends at most every 250 ms, and only when something changed. */
+/**
+ * Call after any change of the service or the audio. The first change goes out
+ * at once, so a slide change shows on the phone without a wait; after that at
+ * most every 250 ms, and only when something changed.
+ */
 export function remoteStateChanged(): void {
   if (!clients.size || timer) return
   timer = setTimeout(() => {
@@ -154,8 +177,9 @@ export function remoteStateChanged(): void {
     const json = JSON.stringify(hooks.state())
     if (json === lastJson) return
     lastJson = json
+    lastSent = Date.now()
     for (const c of clients) c.write(`data: ${json}\n\n`)
-  }, sendEveryMs)
+  }, Math.max(0, lastSent + sendEveryMs - Date.now()))
 }
 
 /** media://cache/a/b.png → /media/a/b.png, for the remote page. */
@@ -170,17 +194,32 @@ function webUrl(url: string | undefined): string | undefined {
 export function buildRemoteState(
   state: Pick<ServiceState, 'service' | 'groups' | 'playback' | 'nextItemId' | 'target' | 'overlays' | 'logoUrl'>,
   audio: AudioState,
-  find: (id: string) => ServiceItem | undefined,
-  ready: (item: ServiceItem) => boolean,
+  svc: {
+    findItem: (id: string) => ServiceItem | undefined
+    isReady: (item: ServiceItem) => boolean
+    slidesLoop: (item: ServiceItem) => boolean
+    textSteps: (text: TextLayer) => boolean
+    targetGroupIds: (t?: Target) => string[]
+  },
   language: Language
 ): RemoteState {
+  const targets = svc.targetGroupIds(state.target)
   const groups: RemoteGroup[] = state.groups.map(({ config, live }) => {
     const c = live.content
-    const item = c ? find(c.itemId) : undefined
+    const item = c ? svc.findItem(c.itemId) : undefined
     const page = c?.page ?? 0
+    const pageCount = c?.pageUrls?.length ?? 1
+    const loops = !!item && svc.slidesLoop(item)
+    const last = page >= pageCount - 1
+    const text = live.text
+    const screen = (i: number) => {
+      const s = text?.screens[i]
+      return s && [s.text, s.second].filter(Boolean).join('\n')
+    }
     return {
       id: config.id,
       name: config.name,
+      inTarget: targets.includes(config.id),
       content: c
         ? {
             itemId: c.itemId,
@@ -188,11 +227,30 @@ export function buildRemoteState(
             type: c.type,
             take: c.take,
             playing: c.playing,
-            ...(c.type === 'slides' ? { page, pageCount: c.pageUrls?.length ?? 1 } : {}),
+            ...(c.type === 'slides'
+              ? {
+                  page,
+                  pageCount,
+                  nextPictureUrl: webUrl(last ? (loops && pageCount > 1 ? c.pageUrls?.[0] : undefined) : c.pageUrls?.[page + 1]),
+                  speakerNotes: item?.pageNotes?.[page] || undefined,
+                  // The same rules as stepTake in service.ts.
+                  ...(last ? { atEnd: loops ? ('loop' as const) : item?.hymn ? ('stay' as const) : ('clear' as const) } : {})
+                }
+              : {}),
+            note: item?.notes?.trim() || undefined,
             pictureUrl: webUrl(c.type === 'slides' ? c.pageUrls?.[page] : c.type === 'image' ? c.url : undefined)
           }
         : null,
-      text: live.text ? { title: live.text.title, index: live.text.index, count: live.text.screens.length } : null
+      text: text
+        ? {
+            title: text.title,
+            index: text.index,
+            count: text.screens.length,
+            now: screen(text.index) ?? '',
+            next: screen(text.index + 1),
+            steps: svc.textSteps(text)
+          }
+        : null
     }
   })
   const takes = new Set(groups.map((g) => g.content?.take))
@@ -204,7 +262,7 @@ export function buildRemoteState(
   const track = audio.settings.playlist[audio.index]
   return {
     serviceName: state.service.name,
-    items: state.service.items.map((i) => ({ id: i.id, title: i.child?.title ?? i.title, type: i.type, status: i.status, ready: ready(i) })),
+    items: state.service.items.map((i) => ({ id: i.id, title: i.child?.title ?? i.title, type: i.type, status: i.status, ready: svc.isReady(i), note: (i.child ?? i).notes?.trim() || i.notes?.trim() || undefined })),
     nextItemId: state.nextItemId,
     target: state.target,
     groups,
@@ -234,6 +292,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!signedIn(req)) return send(res, 401)
     if (path === '/api/session') return send(res, 204)
     if (path === '/api/events' && req.method === 'GET') return events(req, res)
+    if (path === '/api/pages' && req.method === 'GET') {
+      return send(res, 200, hooks.pages(url.searchParams.get('item') ?? '').map((u) => webUrl(u) ?? null))
+    }
     if (path === '/api/command' && req.method === 'POST') return command(req, res)
     return send(res, 404)
   }
@@ -242,14 +303,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!signedIn(req)) return send(res, 401)
     const file = cacheFile(path.slice('/media'.length))
     if (!file) return send(res, 404)
-    return sendFile(res, file, mimeType(file), 'private, max-age=300')
+    return sendPicture(res, file, url.searchParams.get('w'))
   }
   if (path.startsWith('/hymnal/')) {
     if (!signedIn(req)) return send(res, 401)
     // Pictures only: the remote shows the slide, it does not play the music.
     const file = hymnalFile(path.slice('/hymnal'.length))
     if (!file || !mimeType(file).startsWith('image/')) return send(res, 404)
-    return sendFile(res, file, mimeType(file), 'private, max-age=300')
+    return sendPicture(res, file, url.searchParams.get('w'))
   }
   return page(req, res, path)
 }
@@ -267,6 +328,40 @@ function send(res: ServerResponse, status: number, body?: unknown): void {
 function sendFile(res: ServerResponse, file: string, type: string, cache: string): void {
   res.writeHead(200, { 'Content-Type': type, 'Content-Length': statSync(file).size, 'Cache-Control': cache })
   createReadStream(file).pipe(res)
+}
+
+/** The widths the remote page may ask for: a small picture for the list of slides, a bigger one for the live slide. */
+const pictureWidths = new Set([320, 1080])
+/** Smaller pictures made for the remotes, newest last. */
+const smallPictures = new Map<string, Buffer>()
+const maxSmallPictures = 300
+
+/**
+ * Send a picture. With a width, send a small JPEG of it: the page pictures are
+ * big PNG files, too slow for a phone on a busy Wi-Fi network.
+ */
+function sendPicture(res: ServerResponse, file: string, width: string | null): void {
+  const cache = 'private, max-age=300'
+  const w = Number(width)
+  const small = pictureWidths.has(w) && /\.(png|jpe?g)$/i.test(file) ? smallPicture(file, w) : null
+  if (!small) return sendFile(res, file, mimeType(file), cache)
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': small.length, 'Cache-Control': cache })
+  res.end(small)
+}
+
+/** The picture at this width as JPEG, or null when it is already small or cannot be read. */
+function smallPicture(file: string, width: number): Buffer | null {
+  const key = `${file}|${statSync(file).mtimeMs}|${width}`
+  let data = smallPictures.get(key)
+  if (!data) {
+    const image = nativeImage.createFromPath(file)
+    if (image.isEmpty() || image.getSize().width <= width) return null
+    data = image.resize({ width, quality: 'good' }).toJPEG(82)
+  }
+  smallPictures.delete(key)
+  smallPictures.set(key, data)
+  if (smallPictures.size > maxSmallPictures) smallPictures.delete(smallPictures.keys().next().value!)
+  return data
 }
 
 function sameOrigin(req: IncomingMessage): boolean {
@@ -334,8 +429,9 @@ async function login(req: IncomingMessage, res: ServerResponse): Promise<void> {
 function events(req: IncomingMessage, res: ServerResponse): void {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
   res.write(`data: ${JSON.stringify(hooks.state())}\n\n`)
-  // A comment line now and then keeps the connection open through Wi-Fi sleep and routers.
-  const ping = setInterval(() => res.write(': ping\n\n'), 15_000)
+  // A small event now and then keeps the connection open through routers, and
+  // tells the page that the connection still works (see Remote.tsx).
+  const ping = setInterval(() => res.write('event: ping\ndata:1\n\n'), 10_000)
   clients.add(res)
   statusChanged()
   req.on('close', () => {
@@ -374,6 +470,8 @@ export function parseCommand(x: unknown): RemoteCommand | null {
       return str(c.target) ? { name: 'setTarget', target: c.target } : null
     case 'pageStep':
       return c.delta === 1 || c.delta === -1 ? { name: 'pageStep', delta: c.delta } : null
+    case 'showPage':
+      return str(c.itemId) && int(c.page) && c.page >= 0 ? { name: 'showPage', itemId: c.itemId, page: c.page } : null
     case 'clear':
       return c.groupId === undefined || str(c.groupId) ? { name: 'clear', groupId: c.groupId as string | undefined } : null
     case 'overlay':
@@ -393,6 +491,15 @@ export function parseCommand(x: unknown): RemoteCommand | null {
 
 // ---- The remote page ----
 
+/** Text files are sent compressed: about a quarter of the size, so the page opens faster on a phone. */
+const compressible = /^(text\/|application\/(javascript|json)|image\/svg)/
+/** The compressed files of a build (their names change with every version). */
+const compressed = new Map<string, Buffer>()
+
+function acceptsGzip(req: IncomingMessage): boolean {
+  return /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))
+}
+
 function page(req: IncomingMessage, res: ServerResponse, path: string): void {
   const file = path === '/' ? '/remote.html' : path
   const devUrl = process.env['ELECTRON_RENDERER_URL']
@@ -409,14 +516,27 @@ function page(req: IncomingMessage, res: ServerResponse, path: string): void {
   const inside = relative(root, full)
   if (!inside || inside.startsWith('..') || !existsSync(full) || !statSync(full).isFile()) return send(res, 404)
   const type = staticTypes[extname(full).toLowerCase()] ?? 'application/octet-stream'
-  sendFile(res, full, type, file === '/remote.html' ? 'no-cache' : 'public, max-age=86400')
+  const cache = file === '/remote.html' ? 'no-cache' : 'public, max-age=86400'
+  if (!compressible.test(type) || !acceptsGzip(req)) return sendFile(res, full, type, cache)
+  let data = compressed.get(full)
+  if (!data) compressed.set(full, (data = gzipSync(readFileSync(full))))
+  res.writeHead(200, { 'Content-Type': type, 'Content-Encoding': 'gzip', 'Content-Length': data.length, 'Cache-Control': cache, Vary: 'Accept-Encoding' })
+  res.end(data)
 }
 
 /** Dev mode: the page and its modules come from the Vite dev server. */
 function proxy(req: IncomingMessage, res: ServerResponse, target: URL): void {
   const p = httpRequest(target, { method: req.method, headers: { ...req.headers, host: target.host } }, (r) => {
-    res.writeHead(r.statusCode ?? 502, r.headers)
-    r.pipe(res)
+    const gzip =
+      req.method === 'GET' && r.statusCode === 200 && !r.headers['content-encoding'] && compressible.test(r.headers['content-type'] ?? '') && acceptsGzip(req)
+    if (!gzip) {
+      res.writeHead(r.statusCode ?? 502, r.headers)
+      r.pipe(res)
+      return
+    }
+    const { 'content-length': _size, ...headers } = r.headers
+    res.writeHead(200, { ...headers, 'content-encoding': 'gzip', vary: 'Accept-Encoding' })
+    r.pipe(createGzip()).pipe(res)
   })
   p.on('error', () => send(res, 502))
   req.pipe(p)

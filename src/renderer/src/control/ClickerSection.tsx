@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ClickerStatus } from '../../../shared/types'
 import { strings } from '../strings'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -17,8 +18,10 @@ export function ClickerSection() {
   const last = status.lastPress
   return (
     <section className="panel">
-      <h2 className="label">{strings.clickerLabel}</h2>
-      <p className="help">{strings.clickerHelp}</p>
+      <h2 className="label">
+        {strings.clickerLabel}
+        <InfoTip text={strings.clickerHelp} />
+      </h2>
 
       {!status.supported ? (
         <p className="warn">{status.error ? strings.clickerError(status.error) : strings.clickerWindowsOnly}</p>
@@ -63,11 +66,12 @@ export function ClickerSection() {
               <span className="switch-track" />
               {strings.clickerBlock}
             </label>
+            <InfoTip text={strings.clickerBlockHelp} />
           </div>
-          <p className="help small">{strings.clickerBlockHelp}</p>
           {status.paired.block && status.blockError && <p className="warn">{strings.clickerBlockError(status.blockError)}</p>}
           <p className="clicker-last">
-            <span className="label-inline">{strings.clickerLastPress}</span>{' '}
+            <span className="label-inline">{strings.clickerLastPress}</span>
+            <InfoTip text={strings.clickerTestHelp} />{' '}
             {last ? (
               <span key={last.at} className="clicker-press">
                 {strings.clickerActions[last.action]} · {new Date(last.at).toLocaleTimeString(strings.locale)}
@@ -76,7 +80,6 @@ export function ClickerSection() {
               <span className="dim">{strings.clickerNoPress}</span>
             )}
           </p>
-          <p className="help small">{strings.clickerTestHelp}</p>
         </>
       ) : (
         <div className="clicker-row">

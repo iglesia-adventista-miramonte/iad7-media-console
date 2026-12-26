@@ -7,6 +7,7 @@ import { GroupsEditor, LogoSection } from './GroupsEditor'
 import { useScreensState, useServiceState } from './hooks'
 import { RemoteSection } from './RemoteSection'
 import { GroupLiveView } from './ScreensColumn'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -23,8 +24,10 @@ export function ScreensPage() {
     <main className="content">
       {missing.length > 0 && (
         <section className="panel panel-warn">
-          <h2 className="label">{strings.missingLabel}</h2>
-          <p className="help">{strings.missingHelp}</p>
+          <h2 className="label">
+            {strings.missingLabel}
+            <InfoTip text={strings.missingHelp} />
+          </h2>
           {missing.map((o) => (
             <div key={o.output.id} className="missing-row">
               <span className="missing-name">{o.output.name}</span>
@@ -39,7 +42,10 @@ export function ScreensPage() {
 
       <section className="panel">
         <div className="panel-head">
-          <h2 className="label">{strings.screensLabel}</h2>
+          <h2 className="label">
+            {strings.screensLabel}
+            <InfoTip text={strings.screensHelp} />
+          </h2>
           {state.testOpen.length > 0 && (
             <button className="btn" onClick={() => void api.closeTests().then(setState)}>
               {strings.closeTests}
@@ -52,7 +58,6 @@ export function ScreensPage() {
             {strings.testAll}
           </button>
         </div>
-        <p className="help">{strings.screensHelp}</p>
         {state.screens.length === 0 && <p className="help">{strings.noScreens}</p>}
         <div className="screen-list">
           {state.screens.map((s, i) => (
@@ -217,8 +222,10 @@ function ScreenCard(props: {
 function LanguageSection() {
   return (
     <section className="panel">
-      <h2 className="label">{strings.languageLabel}</h2>
-      <p className="help">{strings.languageHelp}</p>
+      <h2 className="label">
+        {strings.languageLabel}
+        <InfoTip text={strings.languageHelp} />
+      </h2>
       <select
         className="input select"
         value={strings.locale}

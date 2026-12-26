@@ -1,5 +1,30 @@
 # Changes
 
+## 2.6.0 – 2026-12-21
+
+- The phone remote is made for slides now. It shows the live slide, the next slide, "3 / 12", and the notes, with big buttons for the previous and next slide always at the bottom. You can also swipe on the slide, or tap a slide in "All slides" to jump to it.
+- The remote shows the speaker notes of a PowerPoint file (.pptx), also for presentations that are already in the playlist. A− and A+ change the text size. Your own note on an item shows there too. Notes never show on the screens. PDF files have no notes.
+- "Next slide" and the "Next" of the playlist are not next to each other any more, so a wrong tap cannot start a song. On the last slide the button says "Finish", because it takes the slides off the screens.
+- The remote has three tabs: Live, Playlist and Music. It fits a phone (also on its side) and a tablet. For songs and the Bible it shows the text now and the text after it. Videos have +10 s.
+- The remote is faster: slide changes show at once, and the pictures are much smaller. After the phone sleeps it connects again by itself, and it says clearly when there is no connection.
+- Setup has a QR code for the remote: scan it with the camera of the phone and enter the PIN. Nobody has to type the address.
+- Setup shows only the address that a phone on the same Wi-Fi can open. Addresses of a VPN (Tailscale) or of virtual networks inside the computer are left out. The page is also about a third of the size, so it opens faster.
+- Fixed: while a message (a name and role, a notice) was on top of the slides, the arrow keys, the clicker and the remote could not change the slide. Now they can.
+
+## 2.5.1 – 2026-12-12
+
+- The Add (Agregar) menu in the playlist opens on top of the other panels again. Before, it was hidden behind them and could not be clicked.
+
+## 2.5.0 – 2026-12-10
+
+- Presets take the place of past services. A service started from a preset has the preset's name. The new save button in the bottom bar (a floppy disk) writes the playlist and program back into that preset; "Save as…" makes a new preset. A new service starts from the start screen. "+ New" and the list of past services are gone.
+- Important: the app now keeps only the 5 newest service files. The first time a new service starts after this update, older services are deleted. Past services cannot be opened in this version: to keep one, open it in the version you have now and use "Save as preset" before you install this update.
+- The Library tab lists the presets: copy a preset's playlist to this service, or start a service with it.
+- While an item is on the screens, the preview follows the live slide, Bible verse or song stanza, so the arrow keys move both. Click another page to look at it without touching the screens; "Back to what is live" returns. "Go live" turns into "Take off the screens" while the item is live.
+- The preview is simpler: the operator note is one line under the picture (it never shows on the stage screen), and the options are small buttons with the full sentence in their tooltip. Cues open with "+ Cues". New "?" buttons explain how things work.
+- The top bar keeps only "Hide screens". Logo, Clear text and Black screen are used by key (. or B for black, Esc for the text, F1–F8 for favorites), on the remote, and per group on the Setup page.
+- The Undo button left the playlist toolbar; Ctrl+Z still undoes. The Add button stays in its place when the panel is narrow.
+
 ## 2.4.2 – 2026-12-05
 
 - PowerPoint slide timings work. When a slide has an "After" time in PowerPoint (Transitions), the slide changes by itself after that time when it is live. Slides with no time wait for you, like "on click". If the show is set to "Loop continuously", it goes back to the first slide after the last one. The thumbnails show each slide's time ("⏱ 5 s"), and the Live panel shows the seconds to the next slide. Changing the slide by hand starts the time of the new slide. You can turn this off for one presentation ("Change pages with the presentation's timings"). Animations inside a slide still do not play.

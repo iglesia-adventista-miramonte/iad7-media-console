@@ -3,6 +3,7 @@ import { shownStyle } from '../../../shared/textStyle'
 import type { OutputRender, ServiceState, TextBackground, TextLayer, TextStyle, TextStyleKind } from '../../../shared/types'
 import { strings } from '../strings'
 import { ScreenView } from '../view/ScreenView'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 const noOverlays = { black: false, logo: false }
@@ -71,8 +72,8 @@ export function TextStyleDialog({ state, kind: firstKind, onClose }: { state: Se
               {strings.styleKinds[k]}
             </button>
           ))}
+          <InfoTip text={strings.styleKindHelp[kind]} />
         </div>
-        <p className="help small">{strings.styleKindHelp[kind]}</p>
 
         <div className="text-style-body">
           <div className="text-style-preview">

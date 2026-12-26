@@ -21,7 +21,8 @@ export function timerColor(seconds: number): 'ok' | 'warn' | 'over' {
 /**
  * The stage screen for the people on the platform (SPEC 7): what the
  * audience sees, a large clock, the participant countdown, now and next,
- * item notes, and messages from the Stage tab.
+ * and messages from the Stage tab. The item notes are not here: they are for
+ * the operator of the app.
  */
 export function StageView({ stage }: { stage: StageRender }) {
   const now = useNow(250)
@@ -53,7 +54,6 @@ export function StageView({ stage }: { stage: StageRender }) {
             <span className="stage-now-title">{stage.now?.title ?? '—'}</span>
             {stage.now?.detail && <span className="stage-detail">{stage.now.detail}</span>}
           </div>
-          {stage.now?.notes && <div className="stage-notes">{stage.now.notes}</div>}
         </div>
         <div className="stage-right">
           <div className="stage-clock">{formatClock(now)}</div>

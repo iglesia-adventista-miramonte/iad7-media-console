@@ -170,7 +170,7 @@ export function ServicePage({ onOpenScreens, onOpenStart }: { onOpenScreens: () 
         const index = items.findIndex((i) => i.id === selectedId)
         if (index < 0 || items[index].status === 'live') return
         e.preventDefault()
-        void api.removeItem(selectedId)
+        void api.removeItem(selectedId).then((r) => warnIfLive(r, strings.liveBlockedRemove))
         const nextItem = items[index + 1] ?? items[index - 1]
         if (nextItem) setSelectedId(nextItem.id)
       }

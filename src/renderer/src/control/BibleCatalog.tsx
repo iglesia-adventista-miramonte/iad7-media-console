@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { normalize } from '../../../shared/bibleBooks'
 import type { BibleCatalogEntry, BibleVersion } from '../../../shared/types'
 import { strings } from '../strings'
+import { InfoTip } from './InfoTip'
 
 const api = window.mediaConsole
 
@@ -69,13 +70,15 @@ export function BibleCatalog({ installed, onClose }: { installed: BibleVersion[]
     <div className="dialog-backdrop" onClick={onClose}>
       <div className="dialog bible-catalog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-head">
-          <h2 className="bible-title">{strings.downloadVersions}</h2>
+          <h2 className="bible-title">
+            {strings.downloadVersions}
+            <InfoTip text={strings.catalogHelp} />
+          </h2>
           <div className="spacer" />
           <button className="btn btn-small btn-quiet" onClick={onClose}>
             ✕
           </button>
         </div>
-        <p className="help small">{strings.catalogHelp}</p>
 
         <div className="button-row tight">
           <input

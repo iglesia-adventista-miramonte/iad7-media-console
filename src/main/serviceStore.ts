@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { localDate } from '../shared/presets'
 import type { ProgramPart, Service, ServiceSummary } from '../shared/types'
@@ -15,14 +15,18 @@ function serviceFile(id: string): string {
   return join(servicesDir(), `${id}.json`)
 }
 
-/** A new service, named like "Culto · sáb 31 oct" (the date in Spanish). */
-export function createService(template: ProgramPart[] = [], baseName = 'Culto'): Service {
+/**
+ * A new service. Without a name it is called like "Culto · sáb 31 oct" (the
+ * date in Spanish). A service started from a preset gets the name of the
+ * preset, like a document opened from a template in Word.
+ */
+export function createService(template: ProgramPart[] = [], name?: string): Service {
   const now = new Date()
   const date = localDate(now)
   const label = now.toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/[.,]/g, '')
   // The program starts as a copy of the template (new ids, so edits do not change the template).
   const program = template.map((p) => ({ ...p, id: randomUUID() }))
-  return { id: randomUUID(), name: `${baseName} · ${label}`, date, items: [], program }
+  return { id: randomUUID(), name: name ?? `Culto · ${label}`, date, items: [], program }
 }
 
 /** Two new services on the same day get different names. */
@@ -30,6 +34,28 @@ export function withUniqueName(service: Service): Service {
   const same = listServices().filter((s) => s.name.startsWith(service.name)).length
   if (same) service.name = `${service.name} (${same + 1})`
   return service
+}
+
+/**
+ * How many service files are kept. The app saves the service it is working on
+ * so a crash or a power cut cannot lose it, but it does not keep a history:
+ * what the operator saves on purpose are the presets (SPEC 5.7). A few old
+ * ones stay, in case the wrong one was opened.
+ */
+const keepServices = 5
+
+/** Delete the oldest service files, so they do not pile up year after year. */
+export function pruneServices(keepId?: string): void {
+  const old = listServices()
+    .filter((s) => s.id !== keepId)
+    .slice(keepServices - 1)
+  for (const s of old) {
+    try {
+      rmSync(serviceFile(s.id))
+    } catch (err) {
+      console.error('Could not delete the old service file:', s.id, err)
+    }
+  }
 }
 
 /** All saved services, newest first. */

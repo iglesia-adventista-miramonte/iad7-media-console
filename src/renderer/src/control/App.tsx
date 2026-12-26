@@ -17,7 +17,6 @@ export function App() {
   const state = useServiceState()
   const [screens] = useScreensState()
   const update = useUpdateStatus()
-  const overlays = state?.overlays
   // The start screen shows each time the app opens. It replaces the main page, so the live keys do not work under it.
   const [startOpen, setStartOpen] = useState(true)
   // While the Service page is shown, its own keys move the slides when this window is in front.
@@ -73,37 +72,17 @@ export function App() {
               {strings.updateReady(update.available)}
             </button>
           )}
-          {overlays && (
-            <>
-              <button
-                className={overlays.logo ? 'btn btn-on' : 'btn'}
-                disabled={!state.logoUrl}
-                title={state.logoUrl ? undefined : strings.noLogoHint}
-                onClick={() => void api.setOverlay('logo', !overlays.logo)}
-              >
-                {strings.logo}
-              </button>
-              <button
-                className="btn"
-                disabled={!state.groups.some((g) => g.live.text)}
-                onClick={() => void api.clearText('all')}
-              >
-                {strings.clearText}
-              </button>
-              <button
-                className={overlays.black ? 'btn btn-black is-on' : 'btn btn-black'}
-                onClick={() => void api.setOverlay('black', !overlays.black)}
-              >
-                {overlays.black ? strings.blackOn : strings.blackAll}
-              </button>
-              <button
-                className={state.screensHidden ? 'btn btn-hidden is-on' : 'btn btn-hidden'}
-                title={state.screensHidden ? strings.screensHiddenHint : strings.hideScreensHint}
-                onClick={() => void api.setScreensHidden(!state.screensHidden)}
-              >
-                {state.screensHidden ? strings.screensHiddenOn : strings.hideScreens}
-              </button>
-            </>
+          {/* Only "Hide screens" is here. Logo, Clear text and Black screen are
+              used by key or by hotkey during the service, so they do not take
+              room in the top bar. */}
+          {state && (
+            <button
+              className={state.screensHidden ? 'btn btn-hidden is-on' : 'btn btn-hidden'}
+              title={state.screensHidden ? strings.screensHiddenHint : strings.hideScreensHint}
+              onClick={() => void api.setScreensHidden(!state.screensHidden)}
+            >
+              {state.screensHidden ? strings.screensHiddenOn : strings.hideScreens}
+            </button>
           )}
         </div>
       </header>

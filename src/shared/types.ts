@@ -49,7 +49,7 @@ export interface GroupConfig {
   /** Seconds each image shows in an idle loop. */
   idleInterval: number
   /**
-   * Stage view (SPEC 7): the screens show clock, timer, now, next, notes and
+   * Stage view (SPEC 7): the screens show clock, timer, now, next and
    * messages for the people on the platform, with a copy of what the audience sees.
    */
   stageView?: boolean
@@ -359,6 +359,8 @@ export interface UpdateStatus {
 export interface RemoteGroup {
   id: string
   name: string
+  /** "Next slide" and "Go live" act on this group (it is in the target). */
+  inTarget: boolean
   content: {
     itemId: string
     title: string
@@ -370,14 +372,31 @@ export interface RemoteGroup {
     pageCount?: number
     /** A picture of what shows (image, or slide page), as a /media/… URL. */
     pictureUrl?: string
+    /** Slides: the picture of the next page. Not set on the last page (unless the slides loop). */
+    nextPictureUrl?: string
+    /** Slides, last page only: what "next" does there. */
+    atEnd?: 'loop' | 'stay' | 'clear'
+    /** Slides: the speaker notes of this page (PowerPoint). */
+    speakerNotes?: string
+    /** The operator's note on this item. */
+    note?: string
   } | null
-  text: { title: string; index: number; count: number } | null
+  text: {
+    title: string
+    index: number
+    count: number
+    /** The text on the screen now, and the one after it. */
+    now: string
+    next?: string
+    /** "Next" and "Previous" page change this text (not for a message). */
+    steps: boolean
+  } | null
 }
 
 /** Everything the remote page shows (a small part of the service state). */
 export interface RemoteState {
   serviceName: string
-  items: { id: string; title: string; type: ItemType; status: ItemStatus; ready: boolean }[]
+  items: { id: string; title: string; type: ItemType; status: ItemStatus; ready: boolean; note?: string }[]
   nextItemId: string | null
   target: Target
   groups: RemoteGroup[]
@@ -398,6 +417,7 @@ export type RemoteCommand =
   | { name: 'goLive'; itemId: string }
   | { name: 'setTarget'; target: Target }
   | { name: 'pageStep'; delta: 1 | -1 }
+  | { name: 'showPage'; itemId: string; page: number }
   | { name: 'clear'; groupId?: string }
   | { name: 'clearText' }
   | { name: 'overlay'; overlay: keyof Overlays; on: boolean }
@@ -536,7 +556,7 @@ export interface StageRender {
   /** A countdown item that is live and set to "also show on Stage". */
   countdown: { label: string; endsAt: number } | null
   message: string | null
-  now: { title: string; notes?: string; detail?: string } | null
+  now: { title: string; detail?: string } | null
   next: { title: string } | null
   /** What the audience sees now (the main group). */
   mirror: { content: ContentLayer | null; text: TextLayer | null; idle: OutputRender['idle'] }
@@ -829,6 +849,8 @@ export interface ServiceItem {
   /** Width and height of the picture, when known. */
   width?: number
   height?: number
+  /** A note for the operator of this app ("start at minute 2", "skip slide 3").
+   *  It is shown in the preview panel and on the remote; it never goes to a screen. */
   notes?: string
   settings: ItemSettings
   /** Slides: one picture per page (media:// URLs), and the text of each page. */
@@ -841,6 +863,11 @@ export interface ServiceItem {
    * click), from Transitions › "After" (SPEC 6, "Slide timings").
    */
   pageTimings?: (number | null)[]
+  /**
+   * PowerPoint: the speaker notes, per page ('' = none; an empty list = no
+   * notes at all). Only the remote control shows them. Not set: not read yet.
+   */
+  pageNotes?: string[]
   /** PowerPoint with slide timings: the show loops ("Loop continuously until Esc"). */
   showLoops?: boolean
   /** Bible: the passage. */
@@ -1219,14 +1246,22 @@ export interface MediaConsoleApi {
   setScreensHidden(hidden: boolean): Promise<void>
 
   // Services
-  /** New, open and start-preset change nothing and return 'live' while something is on the screens. */
+  /** New and start-preset change nothing and return 'live' while something is on the screens. */
   newService(): Promise<LiveBlock>
-  openService(serviceId: string): Promise<LiveBlock>
   renameService(name: string): Promise<void>
   /** Make a new service from this preset and open it. */
   startPreset(presetId: string): Promise<LiveBlock>
   /** Save this service's order and program as a preset. The same name replaces that preset. */
   saveAsPreset(info: PresetInfo): Promise<void>
+  /**
+   * "Save": write this service's order and program into the preset it came
+   * from. False when this service has no preset yet.
+   */
+  savePreset(): Promise<boolean>
+  /** The items of a preset (to look at before copying). */
+  presetItems(presetId: string): Promise<ServiceItem[]>
+  /** Copy the order of a preset to the end of this service. */
+  copyPresetOrder(presetId: string): Promise<void>
   /** Change the name, days or time of a preset. */
   updatePreset(presetId: string, info: PresetInfo): Promise<void>
   deletePreset(presetId: string): Promise<void>
@@ -1236,10 +1271,6 @@ export interface MediaConsoleApi {
   saveProgramTemplate(): Promise<void>
   /** Replace this service's program with the template. */
   useProgramTemplate(): Promise<void>
-  /** The items of another service (to look at before copying). */
-  serviceItems(serviceId: string): Promise<ServiceItem[]>
-  /** Copy the order of a past service to the end of this service. */
-  copyOrderFrom(serviceId: string): Promise<void>
 
   // Library, favorites, hotkeys
   pickLibraryFolder(): Promise<void>
