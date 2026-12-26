@@ -98,6 +98,8 @@ export interface Settings {
   language?: Language
   /** The corner clock above everything on one screen (SPEC 7.1). */
   clock?: ClockSettings
+  /** Bible text for the live stream, for example vMix (SPEC 14). */
+  stream?: StreamSettings
 }
 
 // ---- Corner clock (SPEC 7.1) ----
@@ -341,6 +343,68 @@ export interface RemoteStatus extends RemoteSettings {
   clients: number
   /** For example: the port is in use. */
   error: string | null
+}
+
+// ---- Text for the live stream (SPEC 14) ----
+
+/** A band at the bottom or top of the picture, or the whole picture. */
+export type StreamMode = 'bar' | 'full'
+
+export interface StreamStyle {
+  font: 'serif' | 'sans'
+  /** Largest text size in % of the normal size (smaller when the text does not fit). */
+  size: number
+  color: string
+  align: 'left' | 'center'
+  shadow: boolean
+  uppercase: boolean
+  /** Show the reference ("Juan 3:16"), and its color. */
+  showRef: boolean
+  refColor: string
+  /** Background color, and how much of it shows: 0 (transparent) to 1. */
+  background: string
+  opacity: number
+  // Only the bar:
+  position: 'bottom' | 'top'
+  /** Space to the edge of the picture, in % of its height. */
+  margin: number
+  /** Width in % of the picture. */
+  width: number
+  /** Round corners, in % of the picture height. */
+  radius: number
+}
+
+export interface StreamSettings {
+  enabled: boolean
+  port: number
+  /** Also songs and typed text, not only the Bible. */
+  songs: boolean
+  bar: StreamStyle
+  full: StreamStyle
+}
+
+/** What the Setup page shows. */
+export interface StreamStatus extends StreamSettings {
+  /** The first one works only on this computer; the others on the local network. */
+  addresses: string[]
+  /** Pages open now. */
+  clients: Record<StreamMode, number>
+  /** For example: the port is in use. */
+  error: string | null
+}
+
+export interface StreamVerse {
+  text: string
+  second?: string
+  /** '' when the reference is hidden. */
+  ref: string
+}
+
+/** What the stream pages get. */
+export interface StreamState {
+  text: StreamVerse | null
+  bar: StreamStyle
+  full: StreamStyle
 }
 
 /** Updates over the internet (SPEC 12). */
@@ -1395,6 +1459,13 @@ export interface MediaConsoleApi {
   onRemoteChanged(callback: (status: RemoteStatus) => void): () => void
   /** Turn the remote on or off, or change the PIN or the port. */
   updateRemote(change: Partial<RemoteSettings>): Promise<RemoteStatus>
+
+  // Text for the live stream (SPEC 14)
+  getStream(): Promise<StreamStatus>
+  onStreamChanged(callback: (status: StreamStatus) => void): () => void
+  updateStream(change: Partial<Pick<StreamSettings, 'enabled' | 'port' | 'songs'>>): Promise<StreamStatus>
+  setStreamStyle(mode: StreamMode, change: Partial<StreamStyle>): Promise<StreamStatus>
+  resetStreamStyle(mode: StreamMode): Promise<StreamStatus>
 
   // The hidden window that tries if a video plays (SPEC 6, "Videos that do not play")
   onCheckRun(callback: (id: number, url: string) => void): () => void

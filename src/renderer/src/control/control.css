@@ -3587,3 +3587,39 @@ body {
   top: auto;
   bottom: calc(100% + 6px);
 }
+
+/* ---- Bible text for the live stream (SPEC 14) ---- */
+.stream-page-row,
+.stream-address {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stream-page-name {
+  min-width: 130px;
+}
+.stream-address .mono,
+.stream-other {
+  user-select: text;
+}
+.stream-other + .stream-other {
+  margin-left: 12px;
+}
+/* A stand-in for the camera picture behind the text. */
+.stream-preview {
+  background: linear-gradient(160deg, #6d7f8f 0%, #a08c72 55%, #4c4238 100%);
+}
+.stream-camera {
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.45);
+}
+.stream-slider .label-inline {
+  min-width: 110px;
+}
+.stream-slider input {
+  flex: 1;
+  min-width: 80px;
+}

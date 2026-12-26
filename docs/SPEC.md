@@ -631,7 +631,8 @@ something to the people on the platform, use a Stage tab message.
 - Is a Lobby screen needed (screen 4)?
 - NDI output to vMix (each output screen as its own NDI source, with sound),
   instead of the vMix desktop capture? Needs a native NDI module and the NDI
-  runtime on the church PC. Not started.
+  runtime on the church PC. Not started. Not needed for the Bible text: see
+  section 14.
 - A "Play in PowerPoint" mode for .pptx items that need animations: the app
   starts the PowerPoint slide show on the projector screen (Windows, through
   PowerPoint itself) and the operator's next/previous controls drive it.
@@ -878,3 +879,38 @@ YouTube videos in PowerPoint)
     lines are left out, so the two lines move up like on YouTube.
   - The app shows the captions itself, not the player's own captions, so they
     look the same on every screen.
+
+## 14. Bible text for the live stream (vMix)
+
+The church streams with vMix. The people in the church see the verse full
+screen on the main screen; the people at home see the preacher with the verse
+in a bar, or the verse full screen.
+
+- The app serves two web pages, and vMix opens them with its "Web Browser"
+  input, which keeps a transparent background. No NDI and no extra program.
+  - `/bar`: a band at the bottom (or top), over the camera.
+  - `/full`: the text over the whole picture.
+- Both show the text that is on the first group that is not a stage screen, at
+  the same time as that screen. With no text the page is fully transparent, so
+  the bar can stay on in a vMix overlay channel. The operator of vMix chooses
+  what to show; the app does not control vMix.
+- Bible only, or also songs and typed text (an option, off by default).
+- The black screen and the logo hide the text here too.
+- Look: its own style for each page, separate from the text on the church
+  screens. Font, largest size, colors, alignment, shadow, capitals, reference,
+  background color and opacity; for the bar also bottom or top, space to the
+  edge, width and round corners. Long text gets smaller; the bar is never
+  higher than 32 % of the picture. The editor has a preview, and changes show
+  in vMix at once.
+- Setup page: on/off (off by default), port (5051), the two addresses with a
+  copy button, a dot that is green when vMix has the page open, and "Edit the
+  look…".
+- If the app closes, the text goes away after 4 s, so an old verse does not
+  stay on the stream. The page connects again by itself when the app is back.
+- Open the app before vMix: a page that vMix could not open must be reloaded in
+  vMix.
+- How: `src/main/stream.ts`, a server of its own, so the remote control can
+  stay off. The pages have no PIN: they show only this text and take no
+  commands. The text goes to them with Server-Sent Events. The page
+  (`stream.html`, `StreamText.tsx`) uses only plain CSS, because the browser
+  inside vMix can be some years old.

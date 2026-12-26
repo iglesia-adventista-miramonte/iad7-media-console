@@ -21,6 +21,9 @@ import type {
   ProgramPart,
   RemoteCommand,
   RemoteSettings,
+  StreamMode,
+  StreamSettings,
+  StreamStyle,
   ScreensState,
   Service,
   ServiceState,
@@ -58,6 +61,7 @@ import * as library from './library'
 import { listServices } from './serviceStore'
 import { outputRenders } from './render'
 import * as remote from './remote'
+import * as stream from './stream'
 import * as svc from './service'
 import * as clicker from './clicker'
 import { closePlayCheckWindow } from './playCheck'
@@ -150,6 +154,7 @@ function serviceStateFull(): ServiceState {
 function sendServiceState(): void {
   controlWindow?.webContents.send('service:changed', serviceStateFull())
   remote.remoteStateChanged()
+  stream.streamStateChanged()
 }
 
 /** A command from a remote (phone or other computer): the same functions as the control window. */
@@ -663,6 +668,10 @@ function registerIpc(): void {
   })
   ipcMain.handle('remote:get', () => remote.remoteStatus())
   ipcMain.handle('remote:update', (_e, change: Partial<RemoteSettings>) => remote.updateRemote(change))
+  ipcMain.handle('stream:get', () => stream.streamStatus())
+  ipcMain.handle('stream:update', (_e, change: Partial<StreamSettings>) => stream.updateStream(change))
+  ipcMain.handle('stream:setStyle', (_e, mode: StreamMode, change: Partial<StreamStyle>) => stream.setStreamStyle(mode, change))
+  ipcMain.handle('stream:resetStyle', (_e, mode: StreamMode) => stream.resetStreamStyle(mode))
   ipcMain.handle('update:get', () => updateStatus())
   // The restart closes the screens: not while something is live.
   ipcMain.handle('update:install', (): LiveBlock => {
@@ -880,6 +889,10 @@ if (!app.requestSingleInstanceLock()) {
       run: runRemoteCommand,
       onStatus: (status) => controlWindow?.webContents.send('remote:changed', status)
     })
+    stream.connectStream(settings, {
+      state: () => svc.serviceState(),
+      onStatus: (status) => controlWindow?.webContents.send('stream:changed', status)
+    })
     connectUpdater((status) => controlWindow?.webContents.send('update:changed', status))
   })
 
@@ -894,6 +907,7 @@ if (!app.requestSingleInstanceLock()) {
     shared.stopShared()
     clicker.stopClicker()
     remote.stopRemote()
+    stream.stopStream()
     svc.flushSave()
   })
 

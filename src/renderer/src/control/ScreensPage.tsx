@@ -6,6 +6,7 @@ import { ClockSection } from './ClockSection'
 import { GroupsEditor, LogoSection } from './GroupsEditor'
 import { useScreensState, useServiceState } from './hooks'
 import { RemoteSection } from './RemoteSection'
+import { StreamSection } from './StreamSection'
 import { GroupLiveView } from './ScreensColumn'
 import { InfoTip } from './InfoTip'
 
@@ -80,6 +81,7 @@ export function ScreensPage() {
       <LogoSection state={state} />
       <LanguageSection />
       <ClockSection outputs={state.outputs} />
+      <StreamSection />
       <RemoteSection />
       <ClickerSection />
     </main>

@@ -10,6 +10,7 @@ import type {
   OutputRender,
   PdfJob,
   RemoteStatus,
+  StreamStatus,
   ClickerStatus,
   ScreensState,
   ServiceState,
@@ -141,6 +142,11 @@ const api: MediaConsoleApi = {
   getRemote: () => invoke('remote:get'),
   onRemoteChanged: (cb) => listen<RemoteStatus>('remote:changed', cb),
   updateRemote: (change) => invoke('remote:update', change),
+  getStream: () => invoke('stream:get'),
+  onStreamChanged: (cb) => listen<StreamStatus>('stream:changed', cb),
+  updateStream: (change) => invoke('stream:update', change),
+  setStreamStyle: (mode, change) => invoke('stream:setStyle', mode, change),
+  resetStreamStyle: (mode) => invoke('stream:resetStyle', mode),
 
   // Presenter clicker
   getClicker: () => invoke('clicker:get'),

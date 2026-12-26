@@ -38,12 +38,14 @@ export default defineConfig({
       rollupOptions: {
         // Pages: the control window, the output (screen) windows, the
         // hidden window that turns PDF pages into pictures, and the remote
-        // control page (served to phones by the main process).
+        // control page (served to phones by the main process), and the text
+        // for the live stream (served to vMix by the main process).
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           output: resolve(__dirname, 'src/renderer/output.html'),
           pdf: resolve(__dirname, 'src/renderer/pdf.html'),
-          remote: resolve(__dirname, 'src/renderer/remote.html')
+          remote: resolve(__dirname, 'src/renderer/remote.html'),
+          stream: resolve(__dirname, 'src/renderer/stream.html')
         }
       }
     }

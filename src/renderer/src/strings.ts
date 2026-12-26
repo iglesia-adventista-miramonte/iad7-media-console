@@ -808,6 +808,35 @@ const en = {
   remoteError: (message: string) => `The remote control could not start: ${message}`,
   remoteFirewall: 'The first time, Windows asks to allow this app through the firewall. Choose "Private networks".',
 
+  // Bible text for the live stream (SPEC 14)
+  streamLabel: 'Bible for the live stream (vMix)',
+  streamHelp:
+    'Sends the Bible verse that is on the screens to vMix, with a transparent background. There are two kinds: a bar over the camera, and full screen. In vMix, each one is a "Web Browser" input. The screens in the church do not change.',
+  streamOn: 'Send the text',
+  streamSongs: 'Also songs and typed text',
+  streamEdit: 'Edit the look…',
+  streamCopy: 'Copy',
+  streamCopied: 'Copied',
+  streamStartError: (message: string) => `The text for the stream could not start: ${message}`,
+  streamModes: { bar: 'Bar', full: 'Full screen' },
+  streamClients: (n: number): string => (n === 0 ? 'Not open in vMix' : 'Open in vMix'),
+  streamSteps:
+    'In vMix: Add Input → Web Browser, paste an address, and set 1920 × 1080. Put the bar on an overlay channel and leave it on: it shows only while there is a verse. Open this app before vMix; if the input is empty, reload it in vMix.',
+  streamOtherComputer: 'If vMix is on another computer:',
+  streamStyleTitle: 'Look of the text on the live stream',
+  streamCamera: 'camera',
+  streamRef: 'Reference',
+  streamRefColor: 'Color of the reference',
+  streamBackground: 'Background',
+  streamOpacity: 'Opacity',
+  streamOpacityHelp: '0% is transparent: only the letters show.',
+  streamPlace: 'Place',
+  streamPlaces: { bottom: 'Bottom', top: 'Top' },
+  streamMargin: 'Space to the edge',
+  streamWidth: 'Width',
+  streamRadius: 'Round corners',
+  streamStyleNote: 'Changes show in vMix at once. The screens in the church keep their own look.',
+
   // Remote page (phone or other computer)
   rTitle: 'Media Console Remote',
   rPinPrompt: 'Enter the PIN shown in Media Console (Setup tab).',
@@ -1680,6 +1709,35 @@ const es: typeof en = {
   remotePortInUse: (port: number) => `El puerto ${port} lo usa otro programa. Elige otro puerto.`,
   remoteError: (message: string) => `No se pudo iniciar el control remoto: ${message}`,
   remoteFirewall: 'La primera vez, Windows pide permitir esta aplicación en el firewall. Elige "Redes privadas".',
+
+  // Texto de la Biblia para la transmisión (SPEC 14)
+  streamLabel: 'Biblia para la transmisión (vMix)',
+  streamHelp:
+    'Envía a vMix el versículo que está en las pantallas, con fondo transparente. Hay dos tipos: una barra sobre la cámara y pantalla completa. En vMix, cada uno es una entrada "Web Browser". Las pantallas de la iglesia no cambian.',
+  streamOn: 'Enviar el texto',
+  streamSongs: 'También cantos y textos escritos',
+  streamEdit: 'Editar el aspecto…',
+  streamCopy: 'Copiar',
+  streamCopied: 'Copiado',
+  streamStartError: (message: string) => `No se pudo iniciar el texto para la transmisión: ${message}`,
+  streamModes: { bar: 'Barra', full: 'Pantalla completa' },
+  streamClients: (n: number): string => (n === 0 ? 'No está abierta en vMix' : 'Abierta en vMix'),
+  streamSteps:
+    'En vMix: Add Input → Web Browser, pega una dirección y pon 1920 × 1080. Pon la barra en un canal de overlay y déjala encendida: solo se ve mientras hay un versículo. Abre esta aplicación antes que vMix; si la entrada está vacía, recárgala en vMix.',
+  streamOtherComputer: 'Si vMix está en otra computadora:',
+  streamStyleTitle: 'Aspecto del texto en la transmisión',
+  streamCamera: 'cámara',
+  streamRef: 'Referencia',
+  streamRefColor: 'Color de la referencia',
+  streamBackground: 'Fondo',
+  streamOpacity: 'Opacidad',
+  streamOpacityHelp: '0% es transparente: solo se ven las letras.',
+  streamPlace: 'Lugar',
+  streamPlaces: { bottom: 'Abajo', top: 'Arriba' },
+  streamMargin: 'Espacio al borde',
+  streamWidth: 'Ancho',
+  streamRadius: 'Esquinas redondas',
+  streamStyleNote: 'Los cambios se ven en vMix al instante. Las pantallas de la iglesia mantienen su propio aspecto.',
 
   // Remote page (phone or other computer)
   rTitle: 'Media Console Remote',

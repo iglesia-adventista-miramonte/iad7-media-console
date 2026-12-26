@@ -81,7 +81,7 @@ export function connectRemote(s: Settings, h: typeof hooks): void {
 const virtualNetwork = /vEthernet|WSL|Hyper-V|VirtualBox|VMware|Docker|Tailscale|ZeroTier|WireGuard|VPN|Bluetooth|^(utun|tun|tap|veth|virbr|br-)/i
 
 /** The IPv4 addresses that a phone on the same network can open. Only when there are none: the virtual ones. */
-function networkAddresses(): string[] {
+export function networkAddresses(): string[] {
   const all = Object.entries(networkInterfaces()).flatMap(([name, list]) =>
     (list ?? [])
       // 169.254.… = the network card got no address.
@@ -312,7 +312,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!file || !mimeType(file).startsWith('image/')) return send(res, 404)
     return sendPicture(res, file, url.searchParams.get('w'))
   }
-  return page(req, res, path)
+  return servePage(req, res, path === '/' ? '/remote.html' : path, '/remote.html')
 }
 
 function send(res: ServerResponse, status: number, body?: unknown): void {
@@ -500,12 +500,12 @@ function acceptsGzip(req: IncomingMessage): boolean {
   return /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))
 }
 
-function page(req: IncomingMessage, res: ServerResponse, path: string): void {
-  const file = path === '/' ? '/remote.html' : path
+/** Send a page of the build (`pageFile`) or a file it loads. Also used for the live stream pages (stream.ts). */
+export function servePage(req: IncomingMessage, res: ServerResponse, file: string, pageFile: string): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (devUrl) return proxy(req, res, new URL(file + new URL(req.url ?? '/', 'http://x').search, devUrl))
-  // A build: only the remote page and the files it loads.
-  if (file !== '/remote.html' && !file.startsWith('/assets/')) return send(res, 404)
+  // A build: only this page and the files it loads.
+  if (file !== pageFile && !file.startsWith('/assets/')) return send(res, 404)
   const root = join(__dirname, '../renderer')
   let full: string
   try {
@@ -516,7 +516,7 @@ function page(req: IncomingMessage, res: ServerResponse, path: string): void {
   const inside = relative(root, full)
   if (!inside || inside.startsWith('..') || !existsSync(full) || !statSync(full).isFile()) return send(res, 404)
   const type = staticTypes[extname(full).toLowerCase()] ?? 'application/octet-stream'
-  const cache = file === '/remote.html' ? 'no-cache' : 'public, max-age=86400'
+  const cache = file === pageFile ? 'no-cache' : 'public, max-age=86400'
   if (!compressible.test(type) || !acceptsGzip(req)) return sendFile(res, full, type, cache)
   let data = compressed.get(full)
   if (!data) compressed.set(full, (data = gzipSync(readFileSync(full))))
