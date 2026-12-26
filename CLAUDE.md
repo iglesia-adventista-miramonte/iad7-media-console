@@ -21,6 +21,9 @@ output to several screens (projector, participant monitor).
 - JSON files for services and settings.
 
 ## Rules
+- Branch names say what the work is, for example `claude/mpegts-video-copy`
+  or `fix/slide-timings`, never a random name. If the session gave a random
+  branch name, make a new branch with a name that says what the work is.
 - Target OS: Windows first (the church computer). Keep macOS/Linux working if
   it costs little.
 - Output windows must never show the desktop: fullscreen, frameless, always on
