@@ -242,6 +242,9 @@ body {
   min-width: 0;
 }
 .switch {
+  /* Keeps the hidden checkbox here. Without this it sits below the window, and
+     a click scrolls the whole window down to it, with no way back. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
