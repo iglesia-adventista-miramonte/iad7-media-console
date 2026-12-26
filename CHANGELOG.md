@@ -1,5 +1,9 @@
 # Changes
 
+## 2.6.1 – 2026-12-26
+
+- Videos that are a different kind of file inside, even with a name that ends in .mp4 (for example an MPEG-TS file from a TV recorder or an editing program, which VLC plays), now get ready in a few seconds and with no quality loss. The app copies the same picture and sound into a real MP4 file, checks that it plays, and plays that copy. Before, it made the whole video again, which took minutes on a slow computer. The preview says "The screens cannot open this kind of file (mpegts)…". The original file does not change.
+
 ## 2.6.0 – 2026-12-21
 
 - The phone remote is made for slides now. It shows the live slide, the next slide, "3 / 12", and the notes, with big buttons for the previous and next slide always at the bottom. You can also swipe on the slide, or tap a slide in "All slides" to jump to it.
