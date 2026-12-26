@@ -1,5 +1,9 @@
 # Changes
 
+## 2.7.1 – 2026-12-26
+
+- Fixed: clicking an on/off switch in Setup (the text for vMix, the corner clock, the remote control) could move the whole window away, so the screen looked empty, most of all on a small screen. The window now stays in its place.
+
 ## 2.7.0 – 2026-12-26
 
 - New: the Bible verse in vMix, for the live stream. It shows as a bar over the camera, or full screen, with a transparent background. The main screen in the church still shows the verse full screen. Turn it on in Setup → "Bible for the live stream (vMix)", copy the two addresses, and add each one in vMix as a "Web Browser" input (1920 × 1080). No NDI and no other program is needed. The bar shows only while there is a verse, so it can stay on in an overlay channel. Open Media Console before vMix.
